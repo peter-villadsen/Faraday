@@ -1,5 +1,7 @@
 # Faraday
 
+![Faraday: your memory, as a graph](art/faraday-banner.png)
+
 **A personal memory that is a graph.** Say or type what happened ("Yesterday Jim recommended Neo4j Aura"), and
 Faraday turns it into people, organizations, places, events and things, connected by what links them. Your
 knowledge graph lives on your phone, in [relate](https://github.com/relatedb/relate), an embedded Cypher graph
@@ -188,6 +190,8 @@ Get a NAMS workspace key from the dashboard at <https://memory.neo4jlabs.com>.
 The start-up portrait of Michael Faraday is an engraving after a photograph by Dixon & Son, from the Project
 Gutenberg eBook *Great Britain and Her Queen* (eText 13103), public domain, via
 [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Michael_Faraday_-_Project_Gutenberg_eText_13103.jpg).
+The artwork in [`art/`](art) draws that engraving as a graph: about 5,200 nodes placed where its lines are
+darkest, each joined to its nearest neighbours. [`art/graph_portrait.py`](art/graph_portrait.py) regenerates it.
 
 ## License
 
