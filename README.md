@@ -161,9 +161,27 @@ Get a NAMS workspace key from the dashboard at <https://memory.neo4jlabs.com>.
 | `LiveOpenAITests` | `OpenAIBearerToken` | OpenAI extraction, then a question about it |
 | `LiveThroughputTests` | both (OpenAI optional) | The throughput run above; writes under its own NAMS user, `faraday-throughput-…` |
 
-## Not verified yet
+## Work to do
 
-* **Speech recognition on a device.**
+* **Shorter read-back window.** Most of the remaining history lookups are for entities that *earlier* memories
+  touched within the one-minute look-back, which allows for clock differences with NAMS. Taking the start of
+  the window from NAMS's own clock (the `Date` header of the reply that adds the message) would let it shrink to
+  a few seconds and remove most of those lookups.
+* **Relevant citations.** When an answer comes from NAMS's search over the original text rather than from graph
+  facts, the facts it cites can be unrelated (seen for "What is the capital of Denmark?"). Cite the matching
+  message instead, or no facts.
+* **Relationship quality.** NAMS often files a relationship as a generic `RELATED_TO` or a near miss ("Jim
+  participated in Neo4j Aura" for "Jim recommended Neo4j Aura"). The confidence cut-off only partly separates
+  good from weak; better relationship types could come from a NAMS ontology for this domain.
+* **Incremental sync.** `NamsGraphSync` pulls every entity each time. Pull only what changed since the last
+  sync (`from` on `updatedAt`), and fetch details only for those.
+* **One conversation per user, not per device.** Each device creates its own NAMS conversation; memories from
+  all devices could go into one.
+* **Graph readability on a phone.** In the full graph the node names are small; start zoomed to the busiest
+  part, or show the neighbourhood of the newest entity.
+* **Speech recognition on a device** has not been tried yet.
+* **Test data clean-up.** The live tests leave their messages in the NAMS workspace (under their own user ids);
+  delete them after a run.
 
 ## Credits
 
