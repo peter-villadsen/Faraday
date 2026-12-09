@@ -35,7 +35,7 @@ A .NET 10 MAUI app for Android (primary) and Windows.
 
 | Piece | What it does |
 |---|---|
-| **Remember tab** (`CaptureViewModel`, `SpeechInput`) | Takes a typed or dictated sentence and writes it to the local graph as a `Memory` with status *Pending*. That is all it waits for, so capture is instant and works offline. |
+| **Remember tab** (`CaptureViewModel`, `SpeechInput`) | Takes a typed or dictated sentence (dictation: the phone's own recognizer on Android; on Windows, a recording transcribed by OpenAI, see [Speaking](#speaking)) and writes it to the local graph as a `Memory` with status *Pending*. That is all it waits for, so capture is instant and works offline. |
 | **`MemoryProcessor`** | The outbox. A background loop takes Pending memories one at a time, extracts them, and writes the result. A network or NAMS outage leaves the memory Pending (retried with back-off from 5 s to 2 min, and at once when connectivity, a key or the app's foreground state changes); a problem that won't fix itself (bad key, out of credit) marks it *Failed* with the reason and a Retry button. Interrupted work is picked up again at start-up. |
 | **`NamsKnowledgeExtractor`** | Sends the memory as a `user` message to Faraday's NAMS conversation, polls `extraction-status` until NAMS has extracted, resolved and deduplicated it, then reads back the entities the message touched: those updated since just before it, kept if their name occurs in the text or, for the rest, if their NAMS history mentions the message. Their relationships come from the entity details; ones NAMS rates below the confidence cut-off (Settings, default 0.7) are left out. |
 | **`OpenAIKnowledgeExtractor`** | A stand-in until a NAMS key is entered: one structured-output call that returns entities and relationships. |
@@ -139,6 +139,19 @@ dotnet build src/Faraday.App -f net10.0-android -t:Run                  # Androi
 **relate on Android.** Relate.Net has no Android native library, so `src/Faraday.App/native/android/` carries
 `librelate_ffi.so` for arm64-v8a and x86_64, built with the Android NDK for the Pocket Graph hackathon
 (see the README there for how to rebuild it). The csproj packs those and drops the glibc build from the package.
+
+### Speaking
+
+**Typing always works.** 🎤 Speak only fills in the text box, so if the microphone doesn't work, or you'd rather
+not speak, type into the box (or edit what was dictated) and press **Remember** or **Ask**. Nothing else depends
+on the microphone.
+
+- **Android** uses the phone's own speech recognizer: the words appear while you speak, and a pause ends it.
+- **Windows** records the default microphone until a 2-second pause (or **Stop**), then OpenAI's
+  `gpt-4o-mini-transcribe` writes it down, so it needs the OpenAI key and shows *Transcribing…* for a second or
+  two. Windows' built-in speech recognizer only serves packaged apps, and Faraday runs as a plain `.exe`.
+  If nothing is heard for 8 seconds, it stops. Check that Windows allows desktop apps to use the microphone
+  (Settings → Privacy & security → Microphone) and that the right microphone is the default input.
 
 ## Keys
 

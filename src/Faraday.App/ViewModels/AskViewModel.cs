@@ -78,21 +78,38 @@ public sealed partial class AskViewModel(IAnswerService answers, IKnowledgeStore
         await AskAsync();
     }
 
-    [RelayCommand]
+    private CancellationTokenSource? _starting;
+
+    // Concurrent: a second press must be able to stop a start that is still preparing.
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleListenAsync()
     {
         if (IsListening)
         {
-            await speech.StopAsync();
+            // A press while Windows is still preparing abandons the start; otherwise stop listening.
+            _starting?.Cancel();
             IsListening = false;
+            await speech.StopAsync();
             return;
         }
 
+        // Red at once: Windows can take seconds before it really listens.
+        IsListening = true;
+        Message = null;
+        using var starting = _starting = new CancellationTokenSource();
         speech.Stopped -= OnSpeechStopped;
         speech.Stopped += OnSpeechStopped;
-        var error = await speech.StartAsync(spoken => Question = spoken);
-        Message = error;
-        IsListening = error is null;
+        var error = await speech.StartAsync(spoken => Question = spoken, starting.Token);
+        if (ReferenceEquals(_starting, starting)) _starting = null;
+        if (error is not null)
+        {
+            Message = error;
+            IsListening = false;
+        }
+        else if (starting.IsCancellationRequested)
+        {
+            IsListening = false;
+        }
     }
 
     private void OnSpeechStopped(object? sender, string? error)

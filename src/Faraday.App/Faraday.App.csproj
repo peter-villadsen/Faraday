@@ -41,6 +41,11 @@
 		<PackageReference Include="Relate.Net" Version="1.5.0" />
 	</ItemGroup>
 
+	<!-- Windows dictation records the microphone itself: Windows' speech recognizer only serves packaged apps. -->
+	<ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+		<PackageReference Include="NAudio.WinMM" Version="3.3.0" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<ProjectReference Include="..\Faraday.Core\Faraday.Core.csproj" />
 		<ProjectReference Include="..\Faraday.Infrastructure\Faraday.Infrastructure.csproj" />
