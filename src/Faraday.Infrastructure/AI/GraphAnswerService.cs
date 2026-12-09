@@ -58,7 +58,9 @@ public sealed class GraphAnswerService(
         {
             new(ChatRole.System, $"""
                 You are Faraday, the user's personal memory. Answer the user's question using only the
-                facts and notes below, in one to three short sentences, speaking to the user as "you".
+                facts and notes below, in one to three short, natural sentences: state what is known
+                ("Copenhagen is in Denmark. Sara was at the Copenhagen .NET meetup."), and say "you" only
+                where the user is part of it. Don't narrate the notes ("you have that…").
                 The people named in the facts are other people, never the user: keep them as the subject
                 ("Jim recommended …"). Only "I", "me" or "my" in a note refers to the user.
                 If they don't contain the answer, say you don't know. Today is {DateTimeOffset.Now:yyyy-MM-dd}.
@@ -69,7 +71,9 @@ public sealed class GraphAnswerService(
             new(ChatRole.User, question),
         };
 
-        var response = await chat.GetClient().GetResponseAsync<AnswerDto>(messages, cancellationToken: ct);
+        // A few short sentences over listed facts: little reasoning needed, and the user is waiting.
+        var options = new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low } };
+        var response = await chat.GetClient().GetResponseAsync<AnswerDto>(messages, options, cancellationToken: ct);
         if (!response.TryGetResult(out var dto) || string.IsNullOrWhiteSpace(dto?.Answer))
         {
             return new Answer(response.Text, facts, Ids(facts));

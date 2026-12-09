@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(NamsClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<NamsClient>();
         services.AddSingleton<NamsKnowledgeExtractor>();
+        services.AddSingleton<NamsGraphSync>();
 
         services.AddSingleton<ChatClientProvider>();
         services.AddSingleton<OpenAIKnowledgeExtractor>();

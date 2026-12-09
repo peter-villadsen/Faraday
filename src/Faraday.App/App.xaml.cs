@@ -1,5 +1,6 @@
 using Faraday.App.Services;
 using Faraday.Core;
+using Faraday.Infrastructure.Nams;
 using Faraday.Infrastructure.Processing;
 
 namespace Faraday.App;
@@ -10,14 +11,16 @@ public partial class App : Application
     private readonly IKnowledgeStore _store;
     private readonly MemoryProcessor _processor;
     private readonly SettingsService _settings;
+    private readonly NamsGraphSync _sync;
 
-    public App(AppShell shell, IKnowledgeStore store, MemoryProcessor processor, SettingsService settings)
+    public App(AppShell shell, IKnowledgeStore store, MemoryProcessor processor, SettingsService settings, NamsGraphSync sync)
     {
         InitializeComponent();
         _shell = shell;
         _store = store;
         _processor = processor;
         _settings = settings;
+        _sync = sync;
 
         // A new key may unblock memories that were waiting for one.
         settings.Settings.Changed += (_, _) => _processor.Signal();
@@ -41,6 +44,21 @@ public partial class App : Application
         }
         _processor.Start();
         _processor.Signal();
+        await PullFromNamsAsync();
+    }
+
+    /// <summary>Brings in what other devices told NAMS, so this device's graph is complete.</summary>
+    private async Task PullFromNamsAsync()
+    {
+        try
+        {
+            await _sync.PullAsync();
+        }
+        catch (Exception ex)
+        {
+            // Offline or NAMS unavailable: the local graph still works; the Graph tab tries again.
+            System.Diagnostics.Debug.WriteLine($"Faraday: NAMS pull failed: {ErrorText.Describe(ex)}");
+        }
     }
 
     protected override Window CreateWindow(IActivationState? activationState)

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Faraday.App.Services;
 using Faraday.Core;
 using Faraday.Core.Models;
+using Faraday.Infrastructure.Nams;
 
 namespace Faraday.App.ViewModels;
 
@@ -14,11 +15,15 @@ namespace Faraday.App.ViewModels;
 public sealed partial class GraphViewModel : ObservableObject
 {
     private readonly IKnowledgeStore _store;
+    private readonly NamsGraphSync _sync;
+    private readonly AskViewModel _ask;
     private bool _dirty = true;
 
-    public GraphViewModel(IKnowledgeStore store)
+    public GraphViewModel(IKnowledgeStore store, NamsGraphSync sync, AskViewModel ask)
     {
         _store = store;
+        _sync = sync;
+        _ask = ask;
         _store.Changed += (_, _) => _dirty = true;
     }
 
@@ -34,7 +39,16 @@ public sealed partial class GraphViewModel : ObservableObject
     public partial bool ShowMemories { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchText), nameof(AskSearchText))]
     public partial string SearchText { get; set; } = "";
+
+    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+
+    public string AskSearchText => $"Ask Faraday: “{SearchText.Trim()}”";
+
+    /// <summary>"Updated from NAMS 17:52", or what went wrong.</summary>
+    [ObservableProperty]
+    public partial string? SyncStatus { get; set; }
 
     public ObservableCollection<EntitySummary> SearchResults { get; } = [];
 
@@ -64,6 +78,25 @@ public sealed partial class GraphViewModel : ObservableObject
     public async Task OnAppearingAsync()
     {
         if (_dirty) await ReloadAsync();
+        await PullAsync(TimeSpan.FromMinutes(1));
+    }
+
+    /// <summary>Brings in what other devices told NAMS, then redraws if anything came.</summary>
+    private async Task PullAsync(TimeSpan minInterval)
+    {
+        if (!_sync.IsConfigured) return;
+        try
+        {
+            SyncStatus = "Updating from NAMS…";
+            await _sync.PullIfStaleAsync(minInterval);
+            if (_dirty) await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            SyncStatus = "NAMS: " + ErrorText.Describe(ex);
+            return;
+        }
+        SyncStatus = _sync.LastSynced is { } at ? $"Updated from NAMS {at.ToLocalTime():HH:mm}" : null;
     }
 
     private async Task ReloadAsync()
@@ -96,6 +129,34 @@ public sealed partial class GraphViewModel : ObservableObject
         CentreId = null;
         await ClearSelectionAsync();
         await ReloadAsync();
+        await PullAsync(TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>Enter in the search box: a name centres the graph on it; anything else is a question.</summary>
+    [RelayCommand]
+    private async Task SubmitSearchAsync()
+    {
+        var text = SearchText.Trim();
+        if (text.Length == 0) return;
+
+        await SearchAsync(text);
+        var match = SearchResults.FirstOrDefault(e => e.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
+                    ?? (text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 2 ? SearchResults.FirstOrDefault() : null);
+        if (match is not null) await CentreOnAsync(match.Id);
+        else await AskAboutSearchAsync();
+    }
+
+    /// <summary>Hands the search text to the Ask tab as a question.</summary>
+    [RelayCommand]
+    private async Task AskAboutSearchAsync()
+    {
+        var question = SearchText.Trim();
+        if (question.Length == 0) return;
+
+        SearchText = "";
+        _ask.Question = question;
+        await Shell.Current.GoToAsync("//ask");
+        if (_ask.AskCommand.CanExecute(null)) await _ask.AskCommand.ExecuteAsync(null);
     }
 
     [RelayCommand]

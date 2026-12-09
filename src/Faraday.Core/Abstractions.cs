@@ -31,6 +31,12 @@ public interface IKnowledgeStore
     /// </summary>
     Task ApplyExtractionAsync(string memoryId, ExtractionResult result, CancellationToken ct = default);
 
+    /// <summary>
+    /// Merges entities and relationships known elsewhere (NAMS, from any device) into the graph,
+    /// without a memory. Imported entities stay when the memories that mention them are deleted.
+    /// </summary>
+    Task ImportAsync(ExtractionResult result, CancellationToken ct = default);
+
     Task DeleteMemoryAsync(string memoryId, CancellationToken ct = default);
 
     /// <summary>Entities whose name contains <paramref name="text"/>, best-connected first.</summary>

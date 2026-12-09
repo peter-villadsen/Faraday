@@ -136,4 +136,35 @@ public sealed class NamsKnowledgeExtractorTests
         await Assert.ThrowsAsync<NotConfiguredException>(() =>
             extractor.ExtractAsync(new MemoryRecord("m", "x", DateTimeOffset.Now, MemoryStatus.Pending)));
     }
+
+    [Fact]
+    public async Task Pull_imports_every_page_of_entities_with_their_relationships()
+    {
+        var settings = new FaradaySettings { NamsApiKey = "nams_test" };
+        var fake = new FakeNams();
+        var pages = 0;
+        fake.Routes["GET /v1/entities?"] = () => ++pages == 1
+            ? """{"entities":[{"id":"e-sara","name":"Sara","type":"Person"}],"next_cursor":"page2"}"""
+            : """{"entities":[{"id":"e-cph","name":"Copenhagen","type":"Location"}],"next_cursor":""}""";
+        fake.Routes["GET /v1/entities/e-sara?"] = () => """
+            {"id":"e-sara","name":"Sara","relationships":[
+              {"direction":"out","relationshipType":"VISITED","targetId":"e-cph","targetName":"Copenhagen","targetType":"Location","confidence":0.9},
+              {"direction":"out","relationshipType":"RELATED_TO","predicate":"exposes","targetId":"e-x","targetName":"Weak","targetType":"Object","confidence":0.2}
+            ]}
+            """;
+        fake.Routes["GET /v1/entities/e-cph?"] = () => """
+            {"id":"e-cph","name":"Copenhagen","relationships":[
+              {"direction":"in","relationshipType":"VISITED","targetId":"e-sara","targetName":"Sara","targetType":"Person","confidence":0.9}
+            ]}
+            """;
+        using var store = Faraday.Infrastructure.Relate.RelateKnowledgeStore.OpenInMemory();
+        var sync = new NamsGraphSync(new NamsClient(fake, settings), store, settings);
+
+        Assert.Equal(2, await sync.PullAsync());
+
+        Assert.Contains(fake.Requests, r => r.PathAndQuery.Contains("cursor=page2"));
+        var facts = await store.GetFactsAsync();
+        Assert.Equal(["Sara visited Copenhagen"], facts.Select(f => f.Sentence));   // seen from both ends, kept once; the weak one left out
+        Assert.Null(await sync.PullIfStaleAsync(TimeSpan.FromMinutes(1)));        // just pulled
+    }
 }

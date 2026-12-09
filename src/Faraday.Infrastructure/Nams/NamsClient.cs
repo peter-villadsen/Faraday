@@ -63,6 +63,15 @@ public sealed class NamsClient(IHttpClientFactory httpFactory, FaradaySettings s
         return SendAsync<NamsEntitiesResponse>(HttpMethod.Get, query, null, ct);
     }
 
+    /// <summary>One page of this user's entities, newest first; pass the previous page's next_cursor.</summary>
+    internal Task<NamsEntitiesResponse> ListEntitiesAsync(string? cursor, int limit, CancellationToken ct)
+    {
+        var query = $"entities?sort=updatedAt&order=desc&limit={limit}";
+        if (!string.IsNullOrEmpty(cursor)) query += $"&cursor={Uri.EscapeDataString(cursor)}";
+        if (UserId is { } user) query += $"&userId={Uri.EscapeDataString(user)}";
+        return SendAsync<NamsEntitiesResponse>(HttpMethod.Get, query, null, ct);
+    }
+
     internal Task<NamsEntitiesResponse> SearchEntitiesAsync(string query, int limit, CancellationToken ct) =>
         SendAsync<NamsEntitiesResponse>(HttpMethod.Post, "entities/search",
             new NamsSearchEntitiesRequest(query, UserId, limit), ct);

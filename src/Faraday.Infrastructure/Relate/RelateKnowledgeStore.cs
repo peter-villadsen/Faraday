@@ -160,13 +160,20 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
             await tx.QueryAsync("MATCH (m:Memory {id: $memoryId}) DETACH DELETE m", new { memoryId }, ct);
             // Facts first asserted by this memory go with it, then entities no memory mentions any more.
             await tx.QueryAsync("MATCH (:Entity)-[r]->(:Entity) WHERE r.memoryId = $memoryId DELETE r", new { memoryId }, ct);
-            await tx.QueryAsync("MATCH (e:Entity) WHERE NOT (e)<-[:MENTIONS]-(:Memory) DETACH DELETE e", null, ct);
+            await tx.QueryAsync("MATCH (e:Entity) WHERE NOT (e)<-[:MENTIONS]-(:Memory) AND e.imported IS NULL DETACH DELETE e", null, ct);
             await tx.CommitAsync(ct);
         }, ct);
 
     // ------------------------------------------------------------------ extraction
 
     public Task ApplyExtractionAsync(string memoryId, ExtractionResult result, CancellationToken ct = default) =>
+        WriteGraphAsync(memoryId, result, ct);
+
+    public Task ImportAsync(ExtractionResult result, CancellationToken ct = default) =>
+        WriteGraphAsync(null, result, ct);
+
+    /// <summary>Writes entities and relationships; with a memory, also links and completes it.</summary>
+    private Task WriteGraphAsync(string? memoryId, ExtractionResult result, CancellationToken ct) =>
         WriteAsync(async w =>
         {
             await using var tx = await w.BeginTransactionAsync(ct);
@@ -187,6 +194,7 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
                     ["name"] = e.Name.Trim(),
                     ["type"] = label,
                     ["description"] = string.IsNullOrWhiteSpace(e.Description) ? null : e.Description.Trim(),
+                    ["imported"] = memoryId is null ? true : null,
                 }).ToList();
 
                 await tx.QueryAsync($$"""
@@ -195,12 +203,13 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
                       ON CREATE SET e.id = 'entity-' + randomUUID(), e.created = datetime()
                     SET e.name = row.name, e.type = row.type,
                         e.description = coalesce(row.description, e.description),
+                        e.imported = coalesce(row.imported, e.imported),
                         e.updated = datetime()
                     SET e:{{label}}
                     """, new { rows }, ct);
             }
 
-            if (entities.Count > 0)
+            if (memoryId is not null && entities.Count > 0)
             {
                 await tx.QueryAsync("""
                     MATCH (m:Memory {id: $memoryId})
@@ -238,7 +247,7 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
                     """, new { rows, memoryId }, ct);
             }
 
-            await tx.QueryAsync("""
+            if (memoryId is not null) await tx.QueryAsync("""
                 MATCH (m:Memory {id: $memoryId})
                 SET m.status = $status, m.error = null, m.engine = $engine, m.externalId = $externalId
                 """, new { memoryId, status = nameof(MemoryStatus.Done), engine = result.Engine, externalId = result.ExternalId }, ct);
@@ -248,11 +257,13 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
 
     // ------------------------------------------------------------------ entities and facts
 
+    /// <summary>Entities whose name contains the text, or whose name the text contains ("Tell me about Copenhagen").</summary>
     public async Task<IReadOnlyList<EntitySummary>> FindEntitiesAsync(string text, int limit = 20, CancellationToken ct = default)
     {
         var result = await _reader.QueryAsync($$"""
             MATCH (e:Entity)
             WHERE $text = '' OR toLower(e.name) CONTAINS toLower($text)
+               OR (size(e.name) >= 3 AND toLower($text) CONTAINS toLower(e.name))
             OPTIONAL MATCH (e)-[r]-(:Entity)
             WITH e, count(r) AS degree
             RETURN e.id AS id, e.name AS name, e.type AS type, e.description AS description, degree

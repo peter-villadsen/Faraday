@@ -120,36 +120,51 @@ public sealed class NamsKnowledgeExtractor(
         foreach (var entity in mentioned)
         {
             var details = await client.GetEntityAsync(entity.Id, ct);
-            foreach (var rel in details.Relationships ?? [])
-            {
-                if (string.IsNullOrWhiteSpace(rel.TargetId) || string.IsNullOrWhiteSpace(rel.TargetName)) continue;
-                if (rel.Confidence is { } confidence && confidence < minConfidence)
-                {
-                    dropped++;   // a weak guess: leave it, and an entity only it reached, in NAMS
-                    continue;
-                }
-
-                entities.TryAdd(rel.TargetId, new ExtractedEntity(rel.TargetId, rel.TargetName, EntityTypes.Normalize(rel.TargetType)));
-                var outgoing = !string.Equals(rel.Direction, "in", StringComparison.OrdinalIgnoreCase);
-                relationships.Add(new ExtractedRelationship(
-                    SourceKey: outgoing ? entity.Id : rel.TargetId,
-                    TargetKey: outgoing ? rel.TargetId : entity.Id,
-                    Type: RelationshipTypes.Normalize(rel.RelationshipType),
-                    Predicate: rel.Predicate,
-                    Confidence: rel.Confidence ?? 1.0));
-            }
+            dropped += AddRelationships(entity.Id, details, minConfidence, entities, relationships);
         }
 
-        // An edge between two mentioned entities is seen from both ends: keep one, the most confident.
-        var distinct = relationships
-            .GroupBy(r => (r.SourceKey, r.Type, r.TargetKey))
-            .Select(g => g.MaxBy(r => r.Confidence)!)
-            .ToList();
+        var distinct = Distinct(relationships);
 
         _log.LogInformation("NAMS message {Message}: {Entities} entities, {Relationships} relationships, {Dropped} below confidence {Min}",
             messageId, entities.Count, distinct.Count, dropped, minConfidence);
         return new ExtractionResult(entities.Values.ToList(), distinct, EngineName, messageId);
     }
+
+    /// <summary>
+    /// Adds an entity's relationships (and the entities at their other end) unless NAMS rated them
+    /// below <paramref name="minConfidence"/>. Returns how many were left out.
+    /// </summary>
+    internal static int AddRelationships(string entityId, NamsEntityDetails details, double minConfidence,
+        Dictionary<string, ExtractedEntity> entities, List<ExtractedRelationship> relationships)
+    {
+        var dropped = 0;
+        foreach (var rel in details.Relationships ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(rel.TargetId) || string.IsNullOrWhiteSpace(rel.TargetName)) continue;
+            if (rel.Confidence is { } confidence && confidence < minConfidence)
+            {
+                dropped++;   // a weak guess: leave it, and an entity only it reached, in NAMS
+                continue;
+            }
+
+            entities.TryAdd(rel.TargetId, new ExtractedEntity(rel.TargetId, rel.TargetName, EntityTypes.Normalize(rel.TargetType)));
+            var outgoing = !string.Equals(rel.Direction, "in", StringComparison.OrdinalIgnoreCase);
+            relationships.Add(new ExtractedRelationship(
+                SourceKey: outgoing ? entityId : rel.TargetId,
+                TargetKey: outgoing ? rel.TargetId : entityId,
+                Type: RelationshipTypes.Normalize(rel.RelationshipType),
+                Predicate: rel.Predicate,
+                Confidence: rel.Confidence ?? 1.0));
+        }
+        return dropped;
+    }
+
+    /// <summary>An edge between two known entities is seen from both ends: keep one, the most confident.</summary>
+    internal static List<ExtractedRelationship> Distinct(IEnumerable<ExtractedRelationship> relationships) =>
+        relationships
+            .GroupBy(r => (r.SourceKey, r.Type, r.TargetKey))
+            .Select(g => g.MaxBy(r => r.Confidence)!)
+            .ToList();
 
     private async Task<bool> MentionsAsync(string entityId, string messageId, CancellationToken ct)
     {

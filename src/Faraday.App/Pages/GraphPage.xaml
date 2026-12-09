@@ -10,7 +10,8 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="12,8" RowSpacing="6">
 
-        <SearchBar Text="{Binding SearchText}" Placeholder="Find a person, place or thing" />
+        <SearchBar Text="{Binding SearchText}" Placeholder="Find a name, or ask a question"
+                   SearchCommand="{Binding SubmitSearchCommand}" />
 
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
             <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
@@ -24,10 +25,16 @@
             <Label Text="{Binding Message}" IsVisible="{Binding Message, Converter={StaticResource HasText}}"
                    HorizontalOptions="Center" VerticalOptions="Center" HorizontalTextAlignment="Center" Margin="30"
                    TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
-            <!-- Search results float over the graph. -->
+            <Label Text="{Binding SyncStatus}" IsVisible="{Binding SyncStatus, Converter={StaticResource HasText}}"
+                   FontSize="11" Margin="8,6" VerticalOptions="Start" HorizontalOptions="Start"
+                   TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
+            <!-- Search results float over the graph, under a button that asks the text as a question. -->
+            <VerticalStackLayout VerticalOptions="Start" IsVisible="{Binding HasSearchText}"
+                                 BackgroundColor="{AppThemeBinding Light=White, Dark=#2A2A2A}">
+            <Button Text="{Binding AskSearchText}" Command="{Binding AskAboutSearchCommand}" Margin="8"
+                    LineBreakMode="TailTruncation" FontFamily="OpenSansSemibold" />
             <CollectionView ItemsSource="{Binding SearchResults}" IsVisible="{Binding HasSearchResults}"
-                            VerticalOptions="Start" MaximumHeightRequest="300" SelectionMode="None"
-                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A2A2A}">
+                            MaximumHeightRequest="300" SelectionMode="None">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="models:EntitySummary">
                         <Grid Padding="12,10" ColumnDefinitions="*,Auto">
@@ -42,6 +49,7 @@
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
+            </VerticalStackLayout>
         </Grid>
 
         <!-- The selected entity. -->

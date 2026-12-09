@@ -144,4 +144,34 @@ public sealed class RelateKnowledgeStoreTests : IDisposable
         await _store.AddMemoryAsync("x", DateTimeOffset.Now);
         Assert.Equal(1, changes);
     }
+
+    [Fact]
+    public async Task Search_finds_names_mentioned_inside_a_question()
+    {
+        var m = await _store.AddMemoryAsync("Yesterday Jim recommended Neo4j Aura.", DateTimeOffset.Now);
+        await _store.ApplyExtractionAsync(m.Id, JimRecommendsAura());
+
+        Assert.Equal(["Neo4j Aura"], (await _store.FindEntitiesAsync("aura")).Select(e => e.Name));
+        Assert.Equal(["Jim"], (await _store.FindEntitiesAsync("Tell me about jim")).Select(e => e.Name));
+        Assert.Empty(await _store.FindEntitiesAsync("Tell me about Copenhagen"));
+    }
+
+    [Fact]
+    public async Task Imported_entities_have_no_memory_and_survive_deleting_one()
+    {
+        var m = await _store.AddMemoryAsync("Yesterday Jim recommended Neo4j Aura.", DateTimeOffset.Now);
+        await _store.ApplyExtractionAsync(m.Id, JimRecommendsAura());
+        await _store.ImportAsync(new ExtractionResult(
+            [new ExtractedEntity("e-cph", "Copenhagen", "Location"), new ExtractedEntity("e-sara", "Sara", "Person")],
+            [new ExtractedRelationship("e-sara", "e-cph", "VISITED")], "NAMS"));
+
+        var sara = Assert.Single(await _store.FindEntitiesAsync("Sara"));
+        Assert.Equal(EntityTypes.Person, sara.Type);
+        var fact = Assert.Single(await _store.GetFactsAroundAsync([sara.Id]));
+        Assert.Equal("Sara visited Copenhagen", fact.Sentence);
+        Assert.Null(fact.SourceMemory);
+
+        await _store.DeleteMemoryAsync(m.Id);
+        Assert.Equal(["Copenhagen", "Sara"], (await _store.FindEntitiesAsync("")).Select(e => e.Name).Order());
+    }
 }
