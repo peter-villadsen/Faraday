@@ -12,19 +12,19 @@
             <Label Text="Neo4j Agent Memory (NAMS)" FontSize="18" FontFamily="OpenSansSemibold" />
             <Label FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}"
                    Text="NAMS extracts entities and relationships from what you tell Faraday and keeps your long-term memory. Create a workspace key in the NAMS dashboard." />
-            <Button Text="Open the NAMS dashboard" Command="{Binding OpenNamsDashboardCommand}" HorizontalOptions="Start" />
+            <Button ToolTipProperties.Text="Open memory.neo4jlabs.com in the browser, where you get a NAMS key." Text="Open the NAMS dashboard" Command="{Binding OpenNamsDashboardCommand}" HorizontalOptions="Start" />
             <Label Text="API key (nams_…)" FontSize="12" />
-            <Entry Text="{Binding NamsKey}" IsPassword="True" Placeholder="nams_…" />
+            <Entry ToolTipProperties.Text="Your Neo4j Agent Memory API key. It is kept in the device's secure storage." Text="{Binding NamsKey}" IsPassword="True" Placeholder="nams_…" />
             <Label Text="{Binding NamsStatus}" FontSize="12" TextColor="{AppThemeBinding Light=#2F6FC0, Dark=#8DB8F0}" />
             <Label Text="Workspace id (only for an admin key)" FontSize="12" />
-            <Entry Text="{Binding NamsWorkspace}" Placeholder="ws_…" />
+            <Entry ToolTipProperties.Text="Only needed with an admin key: the workspace to use." Text="{Binding NamsWorkspace}" Placeholder="ws_…" />
             <Label Text="User id" FontSize="12" />
-            <Entry Text="{Binding NamsUser}" />
+            <Entry ToolTipProperties.Text="Whose memories these are in NAMS. Use the same id on every device to share one memory." Text="{Binding NamsUser}" />
             <Label Text="Relationship confidence cut-off" FontSize="12" />
-            <Slider Minimum="0" Maximum="1" Value="{Binding MinConfidence}" />
+            <Slider ToolTipProperties.Text="Relationships NAMS is less sure of than this are left out of your graph." Minimum="0" Maximum="1" Value="{Binding MinConfidence}" />
             <Label Text="{Binding MinConfidenceText}" FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}" />
             <Label Text="Endpoint" FontSize="12" />
-            <Entry Text="{Binding NamsBaseUrl}" Keyboard="Url" />
+            <Entry ToolTipProperties.Text="The address of the NAMS REST API. Leave it as it is unless told otherwise." Text="{Binding NamsBaseUrl}" Keyboard="Url" />
 
             <BoxView HeightRequest="1" Margin="0,8" Color="{AppThemeBinding Light=#DDD, Dark=#444}" />
 
@@ -32,12 +32,12 @@
             <Label FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}"
                    Text="Answers your questions from the graph, and extracts memories while there is no NAMS key." />
             <Label Text="API key" FontSize="12" />
-            <Entry Text="{Binding OpenAIKey}" IsPassword="True" Placeholder="Leave empty to use the OpenAIBearerToken variable" />
+            <Entry ToolTipProperties.Text="Your OpenAI API key: used to answer questions, to search the graph in plain words, and to transcribe speech on Windows." Text="{Binding OpenAIKey}" IsPassword="True" Placeholder="Leave empty to use the OpenAIBearerToken variable" />
             <Label Text="{Binding OpenAIStatus}" FontSize="12" TextColor="{AppThemeBinding Light=#2F6FC0, Dark=#8DB8F0}" />
             <Label Text="Model" FontSize="12" />
-            <Entry Text="{Binding OpenAIModel}" />
+            <Entry ToolTipProperties.Text="The OpenAI model used for answers and searches." Text="{Binding OpenAIModel}" />
 
-            <Button Text="Save" Command="{Binding SaveCommand}" Margin="0,8,0,0" FontFamily="OpenSansSemibold" />
+            <Button ToolTipProperties.Text="Save the settings. They take effect at once." Text="Save" Command="{Binding SaveCommand}" Margin="0,8,0,0" FontFamily="OpenSansSemibold" />
             <Label Text="{Binding Message}" IsVisible="{Binding Message, Converter={StaticResource HasText}}" />
 
             <BoxView HeightRequest="1" Margin="0,8" Color="{AppThemeBinding Light=#DDD, Dark=#444}" />
@@ -46,7 +46,7 @@
             <Label FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}"
                    Text="Everything is stored on this device in relate, an embedded Cypher graph database." />
             <Label Text="{Binding StoreLocation}" FontSize="11" FontFamily="Mono" />
-            <Button Text="Count what's stored" Command="{Binding ShowCountsCommand}" HorizontalOptions="Start" />
+            <Button ToolTipProperties.Text="Show how many memories, entities and facts are stored on this device." Text="Count what's stored" Command="{Binding ShowCountsCommand}" HorizontalOptions="Start" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

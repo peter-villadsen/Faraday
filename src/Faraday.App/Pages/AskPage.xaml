@@ -16,10 +16,10 @@
                 <Border.StrokeShape>
                     <RoundRectangle CornerRadius="10" />
                 </Border.StrokeShape>
-                <Entry Text="{Binding Question}" Placeholder="What did Jim recommend?"
+                <Entry ToolTipProperties.Text="Ask anything about what you have told Faraday, in plain words." Text="{Binding Question}" Placeholder="What did Jim recommend?"
                        ReturnCommand="{Binding AskCommand}" />
             </Border>
-            <Button Grid.Column="1" Text="🎤" Padding="12,0" Command="{Binding ToggleListenCommand}">
+            <Button ToolTipProperties.Text="Dictate the question. Tap again to stop. On Windows, OpenAI transcribes the recording." Grid.Column="1" Text="🎤" Padding="12,0" Command="{Binding ToggleListenCommand}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding IsListening}" Value="True">
                         <Setter Property="Text" Value="■" />
@@ -27,13 +27,13 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Grid.Column="2" Text="Ask" Command="{Binding AskCommand}" FontFamily="OpenSansSemibold" />
+            <Button ToolTipProperties.Text="Answer from your graph. The facts the answer rests on are listed and drawn below it." Grid.Column="2" Text="Ask" Command="{Binding AskCommand}" FontFamily="OpenSansSemibold" />
         </Grid>
 
         <FlexLayout Grid.Row="2" Wrap="Wrap" BindableLayout.ItemsSource="{Binding Suggestions}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                    <Button Text="{Binding .}" FontSize="12" Padding="10,0" HeightRequest="32" Margin="0,0,6,6"
+                    <Button ToolTipProperties.Text="Ask this question." Text="{Binding .}" FontSize="12" Padding="10,0" HeightRequest="32" Margin="0,0,6,6"
                             BackgroundColor="{AppThemeBinding Light=#E8EDF5, Dark=#2A3446}"
                             TextColor="{AppThemeBinding Light=#14213D, Dark=#DDE6F3}"
                             Command="{Binding Source={RelativeSource AncestorType={x:Type vm:AskViewModel}}, Path=UseSuggestionCommand, x:DataType=vm:AskViewModel}"
@@ -64,6 +64,6 @@
         </VerticalStackLayout>
 
         <!-- The part of the graph the answer rests on. -->
-        <controls:GraphCanvas x:Name="Canvas" Grid.Row="4" IsVisible="{Binding HasAnswer}" />
+        <controls:GraphCanvas ToolTipProperties.Text="The facts behind the answer. Drag to move; pinch, scroll or use the buttons to zoom." x:Name="Canvas" Grid.Row="4" IsVisible="{Binding HasAnswer}" />
     </Grid>
 </ContentPage>

@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ChatClientProvider>();
         services.AddSingleton<OpenAITranscriber>();
+        services.AddSingleton<CypherWriter>();
         services.AddSingleton<OpenAIKnowledgeExtractor>();
         services.AddSingleton<IKnowledgeExtractor, ActiveExtractor>();
         services.AddSingleton<IAnswerService, GraphAnswerService>();

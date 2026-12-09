@@ -24,6 +24,7 @@ A .NET 10 MAUI app for Android (primary) and Windows.
         │                       OpenAIKnowledgeExtractor (no NAMS key) ───► OpenAI
         │                       GraphAnswerService (facts + NAMS recall) ─► OpenAI, NAMS
         │                       NamsGraphSync (everything NAMS knows) ────► NAMS
+        │                       CypherWriter (plain words → Cypher) ──────► OpenAI
         ▼                                 │
    RelateKnowledgeStore ◄─────────────────┘
         │
@@ -42,7 +43,9 @@ A .NET 10 MAUI app for Android (primary) and Windows.
 | **`RelateKnowledgeStore`** | The local graph in [relate](https://github.com/relatedb/relate) through Relate.Net. Writes go through one writer connection and are idempotent (`MERGE` on NAMS ids), so retrying a memory never duplicates anything; reads use a second connection. Labels and relationship types can't be Cypher parameters, so they are normalised (POLE+O labels, `UPPER_SNAKE_CASE` types) before they are written into a query. |
 | **`NamsGraphSync`** | Pulls every entity NAMS holds for the user, with its relationships, into the local graph at start-up and when the Graph tab opens (at most once a minute). A phone therefore shows what was remembered on a PC, and the other way round. |
 | **`GraphAnswerService`** (Ask tab) | Picks the facts within two hops of the entities the question names (or the newest facts), adds NAMS's semantic search over past messages, and asks OpenAI (`Microsoft.Extensions.AI`, low reasoning effort) for a short answer plus the numbers of the facts it used. The Ask tab lists those facts and draws them as a graph. |
-| **Graph tab** (`GraphViewModel`, `GraphCanvas`) | The whole graph or the neighbourhood of one entity, with Pocket Graph's canvas and force-directed or radial layouts. The search box finds entities by name, including names inside a question; Enter or *Ask Faraday* sends anything that isn't a name to the Ask tab. |
+| **Graph tab** (`GraphViewModel`, `GraphCanvas`) | Everything on it is the result of the Cypher in its editor, run on the device: the whole graph at first, an example query from the menu, your own query, or the neighbourhood query that *Centre* writes. Results are drawn with Pocket Graph's canvas (force-directed, or radial around a centred entity), or listed as a table when they hold no nodes. A failing query shows relate's error report with a `^` under the problem. Tap an entity for its facts and the memories that mention it. |
+| **`CypherWriter`** (Graph tab's *Find*) | Natural-language search: OpenAI writes one read-only Cypher query from the request and a description of the graph (labels, relationship types, the best-connected names). The query is shown in the editor and run; if relate rejects it, the error goes back once for a corrected query. |
+| **`RunCypherAsync`** | Runs the Graph tab's queries on their own connection with a 10-second timeout. Each query is planned first (`EXPLAIN`), and anything relate doesn't classify as a read is refused: the local graph is a copy of what NAMS holds. |
 | **`SettingsService`** | Keys in SecureStorage, everything else in Preferences, with fallbacks to environment variables and (in Debug builds) keys baked in at build time. Settings take effect without a restart. |
 
 ### Where things live
@@ -131,7 +134,7 @@ with each answer; for the capital, that fact came only from the search, so the f
 Requirements: .NET 10 SDK with the `maui-android` / `maui-windows` workloads.
 
 ```powershell
-dotnet test tests/Faraday.Tests                                         # 42 tests; live ones skipped
+dotnet test tests/Faraday.Tests                                         # 61 tests; live ones skipped
 dotnet build src/Faraday.App -f net10.0-windows10.0.19041.0 -t:Run      # Windows (opens phone-sized; --desktop for a normal window)
 dotnet build src/Faraday.App -f net10.0-android -t:Run                  # Android device or emulator
 ```

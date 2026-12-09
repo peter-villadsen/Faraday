@@ -67,6 +67,16 @@ public interface IKnowledgeStore
 
     Task<(long Memories, long Entities, long Facts)> GetCountsAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Runs a read-only Cypher query from the Graph tab. Throws <see cref="Models.ReadOnlyQueryException"/> for a
+    /// query that would change the graph (it is a copy of what NAMS holds), and the database's own exception
+    /// for a query that doesn't parse or fails.
+    /// </summary>
+    Task<CypherResult> RunCypherAsync(string cypher, CancellationToken ct = default);
+
+    /// <summary>A description of the graph's shape (labels, relationship types, property keys, sample names) for writing Cypher.</summary>
+    Task<string> DescribeSchemaAsync(CancellationToken ct = default);
+
     /// <summary>Flushes the database to disk (when the app goes to the background).</summary>
     void Checkpoint();
 }

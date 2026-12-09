@@ -31,10 +31,13 @@ graph stored on the device so it is fast, private and available offline.
 - **Ask.** "What is the currency in Denmark, and tell me about any wars Denmark has been in?" Faraday picks the facts
   around the people and places the question names, adds NAMS's search over what you told it, and answers in a
   few sentences. It also lists the facts it used and draws them as a graph, so you can see why it said what it said.
-- **Graph.** The whole knowledge graph, with an icon and colour for each kind of entity: person, organization,
-  location, event and object. Tap a node to see its facts and the memories that mention it, and *Centre* to see
-  just its neighbourhood. The search box finds names, including names inside a question. Type "Tell me about
-  Copenhagen" and press Enter to send it straight to Ask.
+- **Graph.** The knowledge graph, and the Cypher behind it. Everything the tab shows is the result of the query
+  in its editor, run by relate on the device in a millisecond or two: the whole graph, an example from the menu
+  (the best-connected person and their world, how two people are linked, the least confident facts), your own
+  Cypher, or the neighbourhood query that tapping *Centre* writes for you. Results are drawn with an icon and
+  colour for each kind of entity, or listed as a table, and a mistake gets relate's error report with a `^` under
+  it. **Find** searches in plain language: "Where did Sara go, and who does she work for?" becomes Cypher that
+  you can read, edit and run again. Tap a node for its facts and the memories that mention it.
 - **One memory on every device.** Everything NAMS knows is pulled into the local graph, so the phone shows what
   you remembered on your PC, and the other way round.
 - **Settings.** NAMS and OpenAI keys, kept in the device's secure storage, and a confidence cut-off that keeps
@@ -67,6 +70,11 @@ graph stored on the device so it is fast, private and available offline.
   app records the microphone with NAudio until you pause, and OpenAI's `gpt-4o-mini-transcribe` writes it down.
 - **Answers through Microsoft.Extensions.AI** and an OpenAI model, with structured output: the answer, and the
   numbers of the facts it rests on.
+- **Natural-language search writes Cypher, and shows it.** OpenAI gets the request and a description of the
+  graph's shape (labels, relationship types, the best-connected names) and returns one query, which runs on
+  relate and appears in the editor. If relate rejects it, the error report goes back once for a fix. The Graph
+  tab only reads: every query is planned with `EXPLAIN` first, and anything relate doesn't classify as a read is
+  refused, because the local graph is a copy of what NAMS holds.
 - **The graph view** is Pocket Graph's own canvas on `Microsoft.Maui.Graphics`, with radial and force-directed
   layouts. It uses no graph rendering library.
 - **Tests against the real thing.** The store is tested against a real in-memory relate database, and the NAMS

@@ -42,9 +42,9 @@ public sealed class GraphCanvas : ContentView
             Spacing = 4,
             Children =
             {
-                ZoomButton("+", () => ZoomAround(Centre, 1.25f)),
-                ZoomButton("−", () => ZoomAround(Centre, 0.8f)),
-                ZoomButton("⤢", () => { _userMoved = false; FitToView(); }),
+                ZoomButton("+", "Zoom in", () => ZoomAround(Centre, 1.25f)),
+                ZoomButton("−", "Zoom out", () => ZoomAround(Centre, 0.8f)),
+                ZoomButton("⤢", "Fit the whole graph in view", () => { _userMoved = false; FitToView(); }),
             },
         };
 
@@ -143,9 +143,10 @@ public sealed class GraphCanvas : ContentView
         _view.Invalidate();
     }
 
-    private static Button ZoomButton(string text, Action action)
+    private static Button ZoomButton(string text, string tip, Action action)
     {
         var b = new Button { Text = text, WidthRequest = 40, HeightRequest = 40, Padding = 0, Opacity = 0.85 };
+        ToolTipProperties.SetText(b, tip);
         b.Clicked += (_, _) => action();
         return b;
     }

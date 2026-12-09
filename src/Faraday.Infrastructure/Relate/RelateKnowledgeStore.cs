@@ -14,7 +14,7 @@ namespace Faraday.Infrastructure.Relate;
 /// Writes go through one connection, one at a time; reads use another, so a read never lands inside
 /// a write transaction (relate rejects that) and only sees committed data.
 /// </summary>
-public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
+public sealed partial class RelateKnowledgeStore : IKnowledgeStore, IDisposable
 {
     private readonly RelateDatabase _db;
     private readonly RelateConnection _writer;
@@ -46,6 +46,7 @@ public sealed class RelateKnowledgeStore : IKnowledgeStore, IDisposable
     {
         _writer.Dispose();
         _reader.Dispose();
+        _console?.Dispose();
         _db.Dispose();
     }
 

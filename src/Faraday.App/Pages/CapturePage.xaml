@@ -18,12 +18,12 @@
             <Border.StrokeShape>
                 <RoundRectangle CornerRadius="10" />
             </Border.StrokeShape>
-            <Editor Text="{Binding Text}" AutoSize="TextChanges" MinimumHeightRequest="90"
+            <Editor ToolTipProperties.Text="Type what happened, in your own words. Faraday finds the people, places, organizations, events and things in it." Text="{Binding Text}" AutoSize="TextChanges" MinimumHeightRequest="90"
                     Placeholder="e.g. Yesterday Jim recommended Neo4j Aura." />
         </Border>
 
         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
-            <Button Text="🎤 Speak" Command="{Binding ToggleListenCommand}">
+            <Button ToolTipProperties.Text="Dictate instead of typing. It stops by itself after a pause, or tap again to stop. On Windows, OpenAI transcribes the recording." Text="🎤 Speak" Command="{Binding ToggleListenCommand}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding IsListening}" Value="True">
                         <Setter Property="Text" Value="■ Stop" />
@@ -31,10 +31,10 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Grid.Column="1" Text="Example" Command="{Binding UseExampleCommand}"
+            <Button ToolTipProperties.Text="Fill in an example memory to try Faraday with." Grid.Column="1" Text="Example" Command="{Binding UseExampleCommand}"
                     BackgroundColor="{AppThemeBinding Light=#E8EDF5, Dark=#2A3446}"
                     TextColor="{AppThemeBinding Light=#14213D, Dark=#DDE6F3}" />
-            <Button Grid.Column="2" Text="Remember" Command="{Binding RememberCommand}" FontFamily="OpenSansSemibold" />
+            <Button ToolTipProperties.Text="Save this memory. It is stored on the device at once and sent to Neo4j Agent Memory to be turned into a graph." Grid.Column="2" Text="Remember" Command="{Binding RememberCommand}" FontFamily="OpenSansSemibold" />
         </Grid>
 
         <VerticalStackLayout Grid.Row="3" Spacing="2">
@@ -76,11 +76,11 @@
                                 </Border>
                                 <Label Grid.Column="1" Text="{Binding When}" FontSize="11" VerticalOptions="Center"
                                        TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
-                                <Button Grid.Column="2" Text="Retry" FontSize="12" Padding="10,0" HeightRequest="32"
+                                <Button ToolTipProperties.Text="Send this memory to Neo4j Agent Memory again." Grid.Column="2" Text="Retry" FontSize="12" Padding="10,0" HeightRequest="32"
                                         IsVisible="{Binding CanRetry}"
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CaptureViewModel}}, Path=RetryCommand, x:DataType=vm:CaptureViewModel}"
                                         CommandParameter="{Binding .}" />
-                                <Button Grid.Column="3" Text="✕" FontSize="12" Padding="10,0" HeightRequest="32"
+                                <Button ToolTipProperties.Text="Delete this memory from the device, with anything only it mentioned." Grid.Column="3" Text="✕" FontSize="12" Padding="10,0" HeightRequest="32"
                                         BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#888, Dark=#999}"
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CaptureViewModel}}, Path=DeleteCommand, x:DataType=vm:CaptureViewModel}"
                                         CommandParameter="{Binding .}" />

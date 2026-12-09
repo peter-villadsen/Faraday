@@ -1,59 +1,85 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Faraday.App.Graph;
 using Faraday.App.Services;
 using Faraday.Core;
 using Faraday.Core.Models;
+using Faraday.Infrastructure.AI;
 using Faraday.Infrastructure.Nams;
+using Faraday.Infrastructure.Relate;
+using Relate.Net;
 
 namespace Faraday.App.ViewModels;
 
 /// <summary>
-/// The Graph tab: the whole knowledge graph, or the neighbourhood of one entity, with a card for the
-/// selected entity. The page draws <see cref="Snapshot"/>; the view model never touches the canvas.
+/// The Graph tab. Everything it shows is the result of the Cypher in its editor: an example, a query you write,
+/// the query behind <i>Centre</i>, or one OpenAI writes from a plain-language search. The page draws
+/// <see cref="Snapshot"/>; the view model never touches the canvas.
 /// </summary>
 public sealed partial class GraphViewModel : ObservableObject
 {
     private readonly IKnowledgeStore _store;
     private readonly NamsGraphSync _sync;
-    private readonly AskViewModel _ask;
+    private readonly CypherWriter _writer;
     private bool _dirty = true;
 
-    public GraphViewModel(IKnowledgeStore store, NamsGraphSync sync, AskViewModel ask)
+    public GraphViewModel(IKnowledgeStore store, NamsGraphSync sync, CypherWriter writer)
     {
         _store = store;
         _sync = sync;
-        _ask = ask;
+        _writer = writer;
         _store.Changed += (_, _) => _dirty = true;
     }
 
-    /// <summary>What to draw. Set together with <see cref="CentreId"/>.</summary>
+    /// <summary>What to draw. Set after <see cref="CentreId"/>.</summary>
     [ObservableProperty]
     public partial GraphSnapshot Snapshot { get; set; } = GraphSnapshot.Empty;
 
-    /// <summary>The entity the graph is centred on (radial layout), or null for the whole graph.</summary>
+    /// <summary>The entity the result is centred on (radial layout), or null (force-directed).</summary>
+    public string? CentreId { get; private set; }
+
+    /// <summary>The query in the editor.</summary>
     [ObservableProperty]
-    public partial string? CentreId { get; set; }
+    public partial string Cypher { get; set; } = CypherExamples.Everything;
+
+    /// <summary>A plain-language search, turned into Cypher by <see cref="CypherWriter"/>.</summary>
+    [ObservableProperty]
+    public partial string FindText { get; set; } = "";
+
+    public IReadOnlyList<string> ExampleTitles { get; } = CypherExamples.All.Select(e => e.Title).ToList();
 
     [ObservableProperty]
-    public partial bool ShowMemories { get; set; }
+    public partial int SelectedExample { get; set; } = -1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSearchText), nameof(AskSearchText))]
-    public partial string SearchText { get; set; } = "";
+    public partial bool IsBusy { get; set; }
 
-    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+    /// <summary>"12 nodes, 9 relationships from 9 rows in 1.4 ms".</summary>
+    [ObservableProperty]
+    public partial string? Status { get; set; }
 
-    public string AskSearchText => $"Ask Faraday: “{SearchText.Trim()}”";
+    /// <summary>What went wrong, monospaced so relate's ^ lines up under the problem.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string? Error { get; set; }
+
+    public bool HasError => Error is not null;
+
+    /// <summary>Rows of plain values, as a text table over the graph area.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTable))]
+    public partial string? Table { get; set; }
+
+    public bool HasTable => Table is not null;
 
     /// <summary>"Updated from NAMS 17:52", or what went wrong.</summary>
     [ObservableProperty]
     public partial string? SyncStatus { get; set; }
 
-    public ObservableCollection<EntitySummary> SearchResults { get; } = [];
-
     [ObservableProperty]
-    public partial bool HasSearchResults { get; set; }
+    public partial string? Message { get; set; }
 
     [ObservableProperty]
     public partial EntitySummary? Selected { get; set; }
@@ -64,24 +90,31 @@ public sealed partial class GraphViewModel : ObservableObject
     public ObservableCollection<string> SelectedFacts { get; } = [];
     public ObservableCollection<string> SelectedMemories { get; } = [];
 
-    [ObservableProperty]
-    public partial string Title { get; set; } = "Everything you've told Faraday";
+    /// <summary>Once the editor holds something else, the menu no longer names it.</summary>
+    partial void OnCypherChanged(string value)
+    {
+        if (SelectedExample >= 0 && SelectedExample < CypherExamples.All.Count
+            && value != CypherExamples.All[SelectedExample].Cypher)
+        {
+            SelectedExample = -1;
+        }
+    }
 
-    [ObservableProperty]
-    public partial string? Message { get; set; }
+    partial void OnSelectedExampleChanged(int value)
+    {
+        if (value < 0 || value >= CypherExamples.All.Count) return;
+        Cypher = CypherExamples.All[value].Cypher;
+        _ = RunCypherAsync(centreId: null);
+    }
 
-    partial void OnShowMemoriesChanged(bool value) => _ = ReloadAsync();
-
-    partial void OnSearchTextChanged(string value) => _ = SearchAsync(value);
-
-    /// <summary>Reloads when the graph changed since it was last shown.</summary>
+    /// <summary>Re-runs the query when the graph changed since it was last shown, then syncs with NAMS.</summary>
     public async Task OnAppearingAsync()
     {
-        if (_dirty) await ReloadAsync();
+        if (_dirty) await RunCypherAsync(CentreId);
         await PullAsync(TimeSpan.FromMinutes(1));
     }
 
-    /// <summary>Brings in what other devices told NAMS, then redraws if anything came.</summary>
+    /// <summary>Brings in what other devices told NAMS, then re-runs the query if anything came.</summary>
     private async Task PullAsync(TimeSpan minInterval)
     {
         if (!_sync.IsConfigured) return;
@@ -89,7 +122,7 @@ public sealed partial class GraphViewModel : ObservableObject
         {
             SyncStatus = "Updating from NAMS…";
             await _sync.PullIfStaleAsync(minInterval);
-            if (_dirty) await ReloadAsync();
+            if (_dirty) await RunCypherAsync(CentreId);
         }
         catch (Exception ex)
         {
@@ -99,75 +132,129 @@ public sealed partial class GraphViewModel : ObservableObject
         SyncStatus = _sync.LastSynced is { } at ? $"Updated from NAMS {at.ToLocalTime():HH:mm}" : null;
     }
 
-    private async Task ReloadAsync()
-    {
-        _dirty = false;
-        try
-        {
-            if (CentreId is { } centre && await _store.GetEntityAsync(centre) is not null)
-            {
-                Snapshot = await _store.GetNeighbourhoodAsync(centre, 2, ShowMemories);
-            }
-            else
-            {
-                CentreId = null;
-                Title = "Everything you've told Faraday";
-                Snapshot = await _store.GetGraphAsync(ShowMemories);
-            }
-            Message = Snapshot.IsEmpty ? "Nothing here yet. Tell Faraday something on the Remember tab." : null;
-            if (Selected is { } s) await SelectAsync(s.Id);
-        }
-        catch (Exception ex)
-        {
-            Message = ErrorText.Describe(ex);
-        }
-    }
+    [RelayCommand]
+    private Task RunAsync() => RunCypherAsync(centreId: null);
 
     [RelayCommand]
     private async Task ShowAllAsync()
     {
-        CentreId = null;
-        await ClearSelectionAsync();
-        await ReloadAsync();
+        Cypher = CypherExamples.Everything;
+        await RunCypherAsync(centreId: null);
         await PullAsync(TimeSpan.FromSeconds(10));
     }
 
-    /// <summary>Enter in the search box: a name centres the graph on it; anything else is a question.</summary>
+    /// <summary>A plain-language search: OpenAI writes the Cypher, which lands in the editor and runs.</summary>
     [RelayCommand]
-    private async Task SubmitSearchAsync()
+    private async Task FindAsync()
     {
-        var text = SearchText.Trim();
-        if (text.Length == 0) return;
+        var request = FindText.Trim();
+        if (request.Length == 0) return;
+        if (!_writer.IsConfigured)
+        {
+            Error = "Searching in plain language needs an OpenAI key (Settings). The example queries and your own Cypher work without one.";
+            return;
+        }
 
-        await SearchAsync(text);
-        var match = SearchResults.FirstOrDefault(e => e.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
-                    ?? (text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 2 ? SearchResults.FirstOrDefault() : null);
-        if (match is not null) await CentreOnAsync(match.Id);
-        else await AskAboutSearchAsync();
+        IsBusy = true;
+        Error = null;
+        Status = "Writing Cypher for you…";
+        try
+        {
+            var draft = await _writer.FindAsync(request);
+            Cypher = draft.Cypher;
+            Show(draft.Result, centreId: null);
+            Status = (draft.Loosened ? "Cypher written from your search (broadened, as the first try found nothing): "
+                                     : "Cypher written from your search: ") + Status;
+            if (draft.Result.Rows.Count == 0) Message = "Nothing in your graph matches. The query is above: edit it and tap Run.";
+        }
+        catch (CypherDraftException ex)
+        {
+            Cypher = ex.Cypher;
+            ShowError(ex.InnerException ?? ex);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    /// <summary>Hands the search text to the Ask tab as a question.</summary>
-    [RelayCommand]
-    private async Task AskAboutSearchAsync()
-    {
-        var question = SearchText.Trim();
-        if (question.Length == 0) return;
-
-        SearchText = "";
-        _ask.Question = question;
-        await Shell.Current.GoToAsync("//ask");
-        if (_ask.AskCommand.CanExecute(null)) await _ask.AskCommand.ExecuteAsync(null);
-    }
-
+    /// <summary>Centres on an entity: puts the query for its neighbourhood in the editor and runs it.</summary>
     [RelayCommand]
     private async Task CentreOnAsync(string entityId)
     {
-        SearchText = "";
-        CentreId = entityId;
         var entity = await _store.GetEntityAsync(entityId);
-        Title = entity is null ? Title : $"Around {entity.Name}";
-        await ReloadAsync();
-        await SelectAsync(entityId);
+        if (entity is null) return;
+        Cypher = CypherExamples.Around(EntityTypes.Normalize(entity.Type), entity.Name);
+        await RunCypherAsync(entityId);
+    }
+
+    private async Task RunCypherAsync(string? centreId)
+    {
+        _dirty = false;
+        IsBusy = true;
+        Error = null;
+        try
+        {
+            var cypher = Cypher;
+            var result = await Task.Run(() => _store.RunCypherAsync(cypher));
+            Show(result, centreId);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void Show(CypherResult result, string? centreId)
+    {
+        CentreId = centreId;
+        Snapshot = result.Graph;
+        Table = result.IsTable ? FormatTable(result) : null;
+        Status = $"{result.Graph.Nodes.Count} nodes, {result.Graph.Edges.Count} relationships from {result.Rows.Count} " +
+                 $"row{(result.Rows.Count == 1 ? "" : "s")} in {result.Elapsed.TotalMilliseconds:0.#} ms" +
+                 (result.IsTable ? ": a table, as there's nothing to draw" : "");
+        Message = result.Rows.Count > 0 ? null
+            : Cypher == CypherExamples.Everything ? "Nothing here yet. Tell Faraday something on the Remember tab."
+            : "No results.";
+        if (Selected is { } s && !result.Graph.Nodes.Any(n => n.AppId == s.Id)) _ = ClearSelectionAsync();
+    }
+
+    private void ShowError(Exception ex)
+    {
+        Error = ex switch
+        {
+            RelateException re => $"{re.Message.TrimEnd()}\n\n{re.Code} · GQLSTATUS {re.GqlStatus}",
+            ReadOnlyQueryException => ex.Message,
+            _ => ErrorText.Describe(ex),
+        };
+        Status = null;
+    }
+
+    private static string FormatTable(CypherResult result)
+    {
+        const int maxRows = 50, maxWidth = 36;
+        var rows = result.Rows.Take(maxRows).Select(r => r.Select(v => Clip(GraphModel.FormatValue(v))).ToList()).ToList();
+        var widths = result.Columns
+            .Select((c, i) => Math.Max(c.Length, rows.Select(r => r[i].Length).DefaultIfEmpty(0).Max()))
+            .ToList();
+        string Line(IReadOnlyList<string> cells) => string.Join("  ", cells.Select((c, i) => c.PadRight(widths[i]))).TrimEnd();
+
+        var sb = new StringBuilder();
+        sb.AppendLine(Line(result.Columns));
+        sb.AppendLine(string.Join("  ", widths.Select(w => new string('─', w))));
+        foreach (var row in rows) sb.AppendLine(Line(row));
+        if (result.Rows.Count > maxRows) sb.AppendLine($"… {result.Rows.Count - maxRows} more rows");
+        return sb.ToString();
+
+        static string Clip(string s) => s.Length <= maxWidth ? s : s[..(maxWidth - 1)] + "…";
     }
 
     [RelayCommand]
@@ -201,24 +288,7 @@ public sealed partial class GraphViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Message = ErrorText.Describe(ex);
-        }
-    }
-
-    private async Task SearchAsync(string text)
-    {
-        try
-        {
-            SearchResults.Clear();
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                foreach (var e in await _store.FindEntitiesAsync(text, 8)) SearchResults.Add(e);
-            }
-            HasSearchResults = SearchResults.Count > 0;
-        }
-        catch (Exception ex)
-        {
-            Message = ErrorText.Describe(ex);
+            Error = ErrorText.Describe(ex);
         }
     }
 }

@@ -2,58 +2,65 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:Faraday.App.ViewModels"
-             xmlns:models="clr-namespace:Faraday.Core.Models;assembly=Faraday.Core"
              xmlns:controls="clr-namespace:Faraday.App.Controls"
              x:Class="Faraday.App.Pages.GraphPage"
              x:DataType="vm:GraphViewModel"
              Title="Graph">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="12,8" RowSpacing="6">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Padding="12,8" RowSpacing="6">
 
-        <SearchBar Text="{Binding SearchText}" Placeholder="Find a name, or ask a question"
-                   SearchCommand="{Binding SubmitSearchCommand}" />
-
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-            <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
-            <Label Grid.Column="1" Text="Memories" FontSize="12" VerticalOptions="Center" />
-            <Switch Grid.Column="2" IsToggled="{Binding ShowMemories}" VerticalOptions="Center" />
-            <Button Grid.Column="3" Text="All" Padding="12,0" HeightRequest="34" Command="{Binding ShowAllCommand}" />
+        <!-- Plain-language search: OpenAI writes the Cypher, which appears below and runs. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Entry ToolTipProperties.Text="Describe what to find in plain words. OpenAI writes a Cypher query for it, which appears below and runs." Text="{Binding FindText}" Placeholder="Find, e.g. people who work at Neo4j"
+                   ReturnCommand="{Binding FindCommand}" ClearButtonVisibility="WhileEditing" />
+            <Button ToolTipProperties.Text="Turn the search into Cypher and run it." Grid.Column="1" Text="Find" Padding="14,0" Command="{Binding FindCommand}" />
         </Grid>
 
-        <Grid Grid.Row="2">
-            <controls:GraphCanvas x:Name="Canvas" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+            <Picker ToolTipProperties.Text="Ready-made Cypher queries. Pick one to put it in the editor and run it." Title="Example queries" ItemsSource="{Binding ExampleTitles}"
+                    SelectedIndex="{Binding SelectedExample}" FontSize="13" />
+            <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                               WidthRequest="22" HeightRequest="22" VerticalOptions="Center" />
+            <Button ToolTipProperties.Text="Show the whole graph." Grid.Column="2" Text="All" Padding="12,0" HeightRequest="36" Command="{Binding ShowAllCommand}" />
+            <Button ToolTipProperties.Text="Run the Cypher in the editor on the device. Queries only read: nothing in your graph is changed." Grid.Column="3" Text="▶ Run" Padding="12,0" HeightRequest="36" FontFamily="OpenSansSemibold"
+                    Command="{Binding RunCommand}" />
+        </Grid>
+
+        <!-- The Cypher behind everything on this tab. -->
+        <Border Grid.Row="2" Padding="6,0" StrokeThickness="1" Stroke="{AppThemeBinding Light=#D0D7E2, Dark=#3A4352}"
+                BackgroundColor="{AppThemeBinding Light=#F7F9FC, Dark=#1B2230}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="8" />
+            </Border.StrokeShape>
+            <Editor ToolTipProperties.Text="The Cypher query behind what is shown. Edit it and tap Run." Text="{Binding Cypher}" FontFamily="Mono" FontSize="12" HeightRequest="92"
+                    AutoSize="Disabled" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+        </Border>
+
+        <Grid Grid.Row="3">
+            <controls:GraphCanvas x:Name="Canvas"
+                                 ToolTipProperties.Text="Tap a node for its facts and the memories that mention it. Drag to move; pinch, scroll or use the buttons to zoom." />
             <Label Text="{Binding Message}" IsVisible="{Binding Message, Converter={StaticResource HasText}}"
                    HorizontalOptions="Center" VerticalOptions="Center" HorizontalTextAlignment="Center" Margin="30"
                    TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
             <Label Text="{Binding SyncStatus}" IsVisible="{Binding SyncStatus, Converter={StaticResource HasText}}"
                    FontSize="11" Margin="8,6" VerticalOptions="Start" HorizontalOptions="Start"
                    TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
-            <!-- Search results float over the graph, under a button that asks the text as a question. -->
-            <VerticalStackLayout VerticalOptions="Start" IsVisible="{Binding HasSearchText}"
-                                 BackgroundColor="{AppThemeBinding Light=White, Dark=#2A2A2A}">
-            <Button Text="{Binding AskSearchText}" Command="{Binding AskAboutSearchCommand}" Margin="8"
-                    LineBreakMode="TailTruncation" FontFamily="OpenSansSemibold" />
-            <CollectionView ItemsSource="{Binding SearchResults}" IsVisible="{Binding HasSearchResults}"
-                            MaximumHeightRequest="300" SelectionMode="None">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="models:EntitySummary">
-                        <Grid Padding="12,10" ColumnDefinitions="*,Auto">
-                            <Grid.GestureRecognizers>
-                                <TapGestureRecognizer
-                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:GraphViewModel}}, Path=CentreOnCommand, x:DataType=vm:GraphViewModel}"
-                                    CommandParameter="{Binding Id}" />
-                            </Grid.GestureRecognizers>
-                            <Label Text="{Binding Name}" />
-                            <Label Grid.Column="1" Text="{Binding Type}" FontSize="12" TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
-                        </Grid>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-            </VerticalStackLayout>
+            <!-- Rows of plain values (counts, names) cover the graph area as a table. -->
+            <ScrollView IsVisible="{Binding HasTable}" Orientation="Both"
+                        BackgroundColor="{AppThemeBinding Light=White, Dark=#1E1E1E}">
+                <Label Text="{Binding Table}" FontFamily="Mono" FontSize="12" Padding="8" />
+            </ScrollView>
         </Grid>
 
+        <!-- What the query returned, or relate's error report with a ^ under the problem. -->
+        <Label Grid.Row="4" Text="{Binding Status}" FontSize="11" IsVisible="{Binding Status, Converter={StaticResource HasText}}"
+               TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
+        <ScrollView Grid.Row="4" IsVisible="{Binding HasError}" MaximumHeightRequest="150" Orientation="Both">
+            <Label Text="{Binding Error}" FontFamily="Mono" FontSize="12" TextColor="IndianRed" />
+        </ScrollView>
+
         <!-- The selected entity. -->
-        <Border Grid.Row="3" IsVisible="{Binding HasSelection}" Padding="12,10" StrokeThickness="0"
+        <Border Grid.Row="5" IsVisible="{Binding HasSelection}" Padding="12,10" StrokeThickness="0"
                 BackgroundColor="{AppThemeBinding Light=#F3F6FA, Dark=#232A36}">
             <Border.StrokeShape>
                 <RoundRectangle CornerRadius="10" />
@@ -70,9 +77,9 @@
                                 </FormattedString>
                             </Label.FormattedText>
                         </Label>
-                        <Button Grid.Column="1" Text="Centre" Padding="10,0" HeightRequest="32" FontSize="12"
+                        <Button ToolTipProperties.Text="Show just this entity and everything within two steps of it." Grid.Column="1" Text="Centre" Padding="10,0" HeightRequest="32" FontSize="12"
                                 Command="{Binding CentreOnCommand}" CommandParameter="{Binding Selected.Id}" />
-                        <Button Grid.Column="2" Text="✕" Padding="10,0" HeightRequest="32" FontSize="12"
+                        <Button ToolTipProperties.Text="Close this card." Grid.Column="2" Text="✕" Padding="10,0" HeightRequest="32" FontSize="12"
                                 BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#888, Dark=#999}"
                                 Command="{Binding ClearSelectionCommand}" />
                     </Grid>
