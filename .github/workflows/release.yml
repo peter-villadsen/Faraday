@@ -1,0 +1,78 @@
+# Builds the judge downloads: a self-contained Windows x64 app (no .NET or other installs) and an Android APK.
+# A version tag (v1.0.0) publishes them as a GitHub release; a manual run only attaches them to the run.
+# Release builds contain no API keys: NAMS and OpenAI keys are entered under Settings.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Windows and Android
+    runs-on: windows-2025
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Set up Java (for the Android build)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the MAUI workloads
+        run: dotnet workload install maui-windows maui-android
+
+      - name: Install the Android SDK packages the app needs
+        run: >
+          dotnet build src/Faraday.App/Faraday.App.csproj -t:InstallAndroidDependencies -f net10.0-android
+          "-p:AndroidSdkDirectory=$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Test
+        run: dotnet test tests/Faraday.Tests -c Release
+
+      - name: Publish for Windows (self-contained)
+        run: >
+          dotnet publish src/Faraday.App -f net10.0-windows10.0.19041.0 -c Release
+          -p:WindowsPackageType=None -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -o out/Faraday
+
+      - name: Publish for Android
+        run: dotnet publish src/Faraday.App -f net10.0-android -c Release -p:AndroidPackageFormat=apk -o out/android
+
+      - name: Collect the downloads
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path out/Faraday -DestinationPath dist/Faraday-windows-x64.zip
+          Copy-Item (Get-ChildItem out/android/*-Signed.apk | Select-Object -First 1) dist/Faraday-android.apk
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Attach to the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: faraday
+          path: dist/
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$env:GITHUB_REF_NAME" dist/Faraday-windows-x64.zip dist/Faraday-android.apk
+          --title "Faraday $env:GITHUB_REF_NAME" --notes-file .github/release-notes.md
