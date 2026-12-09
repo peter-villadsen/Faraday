@@ -8,8 +8,8 @@
 
     <TabBar>
         <ShellContent Title="Remember" Route="capture" ContentTemplate="{DataTemplate pages:CapturePage}" />
-        <ShellContent Title="Graph" Route="graph" ContentTemplate="{DataTemplate pages:GraphPage}" />
         <ShellContent Title="Ask" Route="ask" ContentTemplate="{DataTemplate pages:AskPage}" />
+        <ShellContent Title="Graph" Route="graph" ContentTemplate="{DataTemplate pages:GraphPage}" />
         <ShellContent Title="Settings" Route="settings" ContentTemplate="{DataTemplate pages:SettingsPage}" />
     </TabBar>
 
