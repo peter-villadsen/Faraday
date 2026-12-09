@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Faraday.App.ViewModels"
+             x:Class="Faraday.App.Pages.CapturePage"
+             x:DataType="vm:CaptureViewModel"
+             Title="Remember">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="16,12" RowSpacing="10">
+
+        <VerticalStackLayout Spacing="2">
+            <Label Text="Tell Faraday something" FontSize="22" FontFamily="OpenSansSemibold" />
+            <Label Text="{Binding EngineText}" FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}" />
+        </VerticalStackLayout>
+
+        <Border Grid.Row="1" Padding="8,2" StrokeThickness="1"
+                Stroke="{AppThemeBinding Light=#D0D7E2, Dark=#3A4558}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="10" />
+            </Border.StrokeShape>
+            <Editor Text="{Binding Text}" AutoSize="TextChanges" MinimumHeightRequest="90"
+                    Placeholder="e.g. Yesterday Jim recommended Neo4j Aura." />
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+            <Button Text="🎤 Speak" Command="{Binding ToggleListenCommand}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsListening}" Value="True">
+                        <Setter Property="Text" Value="■ Stop" />
+                        <Setter Property="BackgroundColor" Value="#E5534B" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="1" Text="Example" Command="{Binding UseExampleCommand}"
+                    BackgroundColor="{AppThemeBinding Light=#E8EDF5, Dark=#2A3446}"
+                    TextColor="{AppThemeBinding Light=#14213D, Dark=#DDE6F3}" />
+            <Button Grid.Column="2" Text="Remember" Command="{Binding RememberCommand}" FontFamily="OpenSansSemibold" />
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="3" Spacing="2">
+            <Label Text="{Binding Message}" TextColor="#E5534B" IsVisible="{Binding Message, Converter={StaticResource HasText}}" />
+            <Label FontSize="12" TextColor="{AppThemeBinding Light=#666, Dark=#AAA}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="{Binding CountsText}" />
+                        <Span Text="  ·  " />
+                        <Span Text="{Binding ProcessorStatus}" />
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Memories}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Margin="0,30" HorizontalTextAlignment="Center" TextColor="{AppThemeBinding Light=#888, Dark=#999}"
+                       Text="Nothing remembered yet.&#10;Speak or type a sentence about people, places and things." />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:MemoryItemViewModel">
+                    <Border Padding="12,10" StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=#F3F6FA, Dark=#232A36}">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Text}" FontSize="15" />
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                <Border Padding="8,2" StrokeThickness="0" BackgroundColor="{Binding StatusColor}" VerticalOptions="Center">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="8" />
+                                    </Border.StrokeShape>
+                                    <Label Text="{Binding StatusText}" FontSize="11" TextColor="White" />
+                                </Border>
+                                <Label Grid.Column="1" Text="{Binding When}" FontSize="11" VerticalOptions="Center"
+                                       TextColor="{AppThemeBinding Light=#888, Dark=#999}" />
+                                <Button Grid.Column="2" Text="Retry" FontSize="12" Padding="10,0" HeightRequest="32"
+                                        IsVisible="{Binding CanRetry}"
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CaptureViewModel}}, Path=RetryCommand, x:DataType=vm:CaptureViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                <Button Grid.Column="3" Text="✕" FontSize="12" Padding="10,0" HeightRequest="32"
+                                        BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#888, Dark=#999}"
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CaptureViewModel}}, Path=DeleteCommand, x:DataType=vm:CaptureViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Facts}" IsVisible="{Binding HasFacts}" Spacing="2">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Label Text="{Binding .}" FontSize="13" TextColor="{AppThemeBinding Light=#2F6FC0, Dark=#8DB8F0}" />
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="{Binding Error}" IsVisible="{Binding HasError}" FontSize="12" TextColor="#E5534B" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>Faraday.App</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+
+		<ApplicationTitle>Faraday</ApplicationTitle>
+		<ApplicationId>com.faraday.memory</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<!-- Relate.Net ships relate_ffi.dll for win-x64 only: build the Windows head as x64. -->
+		<RuntimeIdentifier Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">win-x64</RuntimeIdentifier>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F1B2D" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F1B2D" BaseSize="128,128" />
+		<MauiImage Include="Resources\Images\*" />
+		<MauiFont Include="Resources\Fonts\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="16.0.0" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+		<PackageReference Include="Relate.Net" Version="1.5.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Faraday.Core\Faraday.Core.csproj" />
+		<ProjectReference Include="..\Faraday.Infrastructure\Faraday.Infrastructure.csproj" />
+	</ItemGroup>
+
+	<!--
+		Android: Relate.Net 1.5.0 has no android-* native assets, and the Android build would
+		otherwise pack its glibc-linked linux-* librelate_ffi.so, which bionic can't load.
+		Use relate_ffi 1.5.0 built with NDK r28c instead (from the Pocket Graph hackathon,
+		see native/android/README.md).
+	-->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<AndroidNativeLibrary Include="native\android\arm64-v8a\librelate_ffi.so" Abi="arm64-v8a" />
+		<AndroidNativeLibrary Include="native\android\x86_64\librelate_ffi.so" Abi="x86_64" />
+	</ItemGroup>
+
+	<Target Name="RemoveGlibcRelateNative"
+	        AfterTargets="ResolvePackageAssets"
+	        Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<ItemGroup>
+			<RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+			                              Condition="'%(Filename)%(Extension)' == 'librelate_ffi.so'" />
+			<NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+			                      Condition="'%(Filename)%(Extension)' == 'librelate_ffi.so'" />
+		</ItemGroup>
+	</Target>
+
+	<!--
+		Debug builds only: bake the developer's keys from the OpenAIBearerToken and NEO4J_NAMS_KEY (or NAMS_API_KEY)
+		environment variables into a generated file under obj/, so the app works on a phone without
+		typing a key. Release builds never contain a key: enter it under Settings.
+		Don't hand a Debug APK to anyone else.
+	-->
+	<Target Name="GenerateDevSecrets" BeforeTargets="BeforeBuild">
+		<PropertyGroup>
+			<_DevOpenAIKey Condition="'$(Configuration)' == 'Debug'">$(OpenAIBearerToken)</_DevOpenAIKey>
+			<_DevNamsKey Condition="'$(Configuration)' == 'Debug'">$(NEO4J_NAMS_KEY)</_DevNamsKey>
+			<_DevNamsKey Condition="'$(Configuration)' == 'Debug' And '$(_DevNamsKey)' == ''">$(NAMS_API_KEY)</_DevNamsKey>
+			<_DevSecretsFile>$(IntermediateOutputPath)DevSecrets.g.cs</_DevSecretsFile>
+		</PropertyGroup>
+		<MakeDir Directories="$(IntermediateOutputPath)" />
+		<WriteLinesToFile File="$(_DevSecretsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+		                  Lines="// Generated from environment variables in Debug builds. Do not commit.;namespace Faraday.App.Services%3B;internal static class DevSecrets { public const string OpenAIApiKey = &quot;$(_DevOpenAIKey)&quot;%3B public const string NamsApiKey = &quot;$(_DevNamsKey)&quot;%3B }" />
+		<ItemGroup>
+			<Compile Include="$(_DevSecretsFile)" />
+			<FileWrites Include="$(_DevSecretsFile)" />
+		</ItemGroup>
+	</Target>
+
+</Project>

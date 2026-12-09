@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="Faraday.App.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:Faraday.App.Pages"
+    Title="Faraday">
+
+    <TabBar>
+        <ShellContent Title="Remember" Route="capture" ContentTemplate="{DataTemplate pages:CapturePage}" />
+        <ShellContent Title="Graph" Route="graph" ContentTemplate="{DataTemplate pages:GraphPage}" />
+        <ShellContent Title="Ask" Route="ask" ContentTemplate="{DataTemplate pages:AskPage}" />
+        <ShellContent Title="Settings" Route="settings" ContentTemplate="{DataTemplate pages:SettingsPage}" />
+    </TabBar>
+
+</Shell>
