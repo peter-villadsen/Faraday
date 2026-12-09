@@ -10,6 +10,35 @@ long-term memory. Ask "What did Jim recommend?" and Faraday answers from the gra
 
 A .NET 10 MAUI app for Android (primary) and Windows.
 
+## Try it in five minutes
+
+1. **Download** from the [latest release](https://github.com/peter-villadsen/Faraday/releases/latest):
+   - **Windows 10/11 x64:** `Faraday-windows-x64.zip`. Unzip it and run `Faraday\Faraday.App.exe`. It is
+     self-contained: no .NET or anything else to install. The app isn't code-signed, so Windows may say it
+     "protected your PC": choose **More info → Run anyway**. It opens phone-sized; start it with `--desktop` for
+     a normal window.
+   - **Android phone (arm64) or emulator (x86_64):** `Faraday-android.apk`. Allow "install unknown apps".
+2. **Enter your keys** on the **Settings** tab and tap **Save** (they take effect at once):
+
+   | Key | Needed for | Where to get it |
+   |---|---|---|
+   | **OpenAI API key** (`sk-…`) | Answers (Ask), plain-language search (Graph → Find), speech on Windows. Without a NAMS key, also extraction. | <https://platform.openai.com/api-keys>; the account needs credit. |
+   | **Neo4j Agent Memory key** (`nams_…`) | Extraction into the knowledge graph and long-term memory. Optional: without it, OpenAI extracts instead. | Sign in at <https://memory.neo4jlabs.com>, let it set up your free database, then create an API key. |
+
+   On Windows you can instead set the environment variables `OpenAIBearerToken` and `NEO4J_NAMS_KEY` before
+   starting the app; anything typed in Settings wins.
+3. **Try it:** on **Remember**, tap **Example**, then **Remember**. After a few seconds the memory shows the
+   people, places and things found in it. Tap **Example** again for more. Then:
+   - **Ask:** "What did Jim recommend?"
+   - **Graph:** pick an example query from the menu, tap a node and **Centre**, or **Find** "who works at Neo4j".
+     The Cypher behind every view is in the editor; edit it and tap **▶ Run**.
+
+🎤 **Speak** is optional: if the microphone doesn't work, type instead. Every button explains itself in a tooltip
+(hover on Windows, press and hold on Android).
+
+**With no keys at all** the app still runs: memories are saved (as *Pending*) and the Graph tab's Cypher works,
+but nothing is extracted or answered.
+
 ## Architecture
 
 ```
@@ -131,6 +160,8 @@ with each answer; for the capital, that fact came only from the search, so the f
 
 ## Build and run
 
+To build it yourself rather than use the [downloads](#try-it-in-five-minutes):
+
 Requirements: .NET 10 SDK with the `maui-android` / `maui-windows` workloads.
 
 ```powershell
@@ -158,16 +189,18 @@ on the microphone.
 
 ## Keys
 
-| Key | Where it comes from (first match wins) |
+| Key | Where Faraday looks, first match wins |
 |---|---|
-| OpenAI | Settings tab → `OpenAIBearerToken` environment variable → baked into **Debug** builds from that variable |
-| NAMS (`nams_…`) | Settings tab → `NEO4J_NAMS_KEY` (or `NAMS_API_KEY`) environment variable → baked into **Debug** builds from that variable |
+| OpenAI | Settings tab → environment variable `OpenAIBearerToken` → (**Debug** builds only) the same variable, baked in at build time |
+| Neo4j Agent Memory (`nams_…`) | Settings tab → environment variable `NEO4J_NAMS_KEY`, or `NAMS_API_KEY` → (**Debug** builds only) baked in at build time |
 
-Keys entered in Settings are kept in SecureStorage. Debug builds embed your environment's keys (in a generated
-file under `obj/`, never committed) so a phone build works without typing a key: **don't give a Debug APK to
-anyone**. Release builds contain no keys.
+Keys typed in Settings are kept in the device's secure storage. Release builds, including the downloads, contain
+no keys. Debug builds embed your environment's keys (in a generated file under `obj/`, never committed) so a phone
+build works without typing them: **don't give a Debug APK to anyone**.
 
-Get a NAMS workspace key from the dashboard at <https://memory.neo4jlabs.com>.
+The other NAMS settings rarely need changing: **Workspace id** only with an admin key, **User id** (default
+`faraday-user`; use the same on every device to share one memory), the **confidence cut-off** (default 0.7) and
+the **Endpoint** (default `https://memory.neo4jlabs.com/v1`). The OpenAI **Model** defaults to `gpt-5-mini`.
 
 ## Live tests
 

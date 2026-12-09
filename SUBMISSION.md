@@ -133,14 +133,22 @@ graph stored on the device so it is fast, private and available offline.
 
 | Run on | Do this |
 |---|---|
-| Windows 10/11 x64 | `dotnet build src/Faraday.App -f net10.0-windows10.0.19041.0 -t:Run` (opens phone-sized; `--desktop` for a normal window) |
-| An Android phone | Connect it with USB debugging on, then `dotnet build src/Faraday.App -f net10.0-android -t:Run` |
+| Windows 10/11 x64 | Download `Faraday-windows-x64.zip` from the [latest release](https://github.com/peter-villadsen/Faraday/releases/latest), unzip it and run `Faraday/Faraday.App.exe`. Self-contained: nothing to install. It isn't code-signed, so choose **More info → Run anyway** if Windows asks. |
+| An Android phone or emulator | Install `Faraday-android.apk` from the [latest release](https://github.com/peter-villadsen/Faraday/releases/latest) (allow "install unknown apps"). |
 
-Requires the .NET 10 SDK with the MAUI workloads. Enter a NAMS workspace key (from
-<https://memory.neo4jlabs.com>) and an OpenAI key under **Settings**. Then, on **Remember**, tap **Example**
-and **Remember**. Look at **Graph**, and ask on **Ask**: "What did Jim recommend?"
+Then open **Settings**, paste the keys and tap **Save**:
 
-🎤 Speak is optional: if the microphone doesn't work, type into the text box instead. Everything else works the same.
+- **OpenAI API key**: needed for answers, plain-language search and speech on Windows. Without a NAMS key, OpenAI
+  also does the extraction, so this one key is enough to try everything.
+- **Neo4j Agent Memory key** (`nams_…`, free): sign in at <https://memory.neo4jlabs.com>, let it set up your
+  database, and create an API key. With it, NAMS does the extraction and keeps the long-term memory.
+
+On Windows, the environment variables `OpenAIBearerToken` and `NEO4J_NAMS_KEY` work instead.
+
+Then: on **Remember**, tap **Example** and **Remember** (a few times, for more). On **Ask**, try "What did Jim
+recommend?" On **Graph**, pick an example query, tap a node and **Centre**, or **Find** "who works at Neo4j", and
+look at the Cypher behind it. 🎤 Speak is optional: if the microphone doesn't work, type instead. Every control
+has a tooltip. The [README](README.md#try-it-in-five-minutes) has the same steps, and how to build from source.
 
 ## Products, tools and AI used
 
