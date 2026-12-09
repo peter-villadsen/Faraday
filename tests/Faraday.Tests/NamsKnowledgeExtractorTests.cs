@@ -77,6 +77,9 @@ public sealed class NamsKnowledgeExtractorTests
 
         Assert.Equal("conv-1", settings.NamsConversationId);
         Assert.Equal(3, polls);
+        // Jim is named in the text, so only the other candidate's history is checked.
+        Assert.DoesNotContain(fake.Requests, r => r.PathAndQuery.StartsWith("/v1/entities/e-jim/history"));
+        Assert.Contains(fake.Requests, r => r.PathAndQuery.StartsWith("/v1/entities/e-old/history"));
         var post = fake.Requests.Single(r => r.PathAndQuery == "/v1/conversations/conv-1/messages");
         Assert.Equal("Bearer nams_test", post.Request.Headers.Authorization!.ToString());
         Assert.Equal("ws_1", post.Request.Headers.GetValues("X-Workspace-Id").Single());

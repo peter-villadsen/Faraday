@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Faraday.App.Pages.IntroPage"
+             BackgroundColor="#0F1B2D"
+             Shell.NavBarIsVisible="False">
+
+    <Grid x:Name="Root" RowDefinitions="*,Auto,Auto,Auto,*" Padding="32" RowSpacing="14">
+        <Grid.GestureRecognizers>
+            <TapGestureRecognizer Tapped="OnTapped" />
+        </Grid.GestureRecognizers>
+
+        <!-- Michael Faraday, engraving after a photograph by Dixon & Son (public domain). -->
+        <Border Grid.Row="1" BackgroundColor="White" Padding="10" StrokeThickness="0"
+                HorizontalOptions="Center" WidthRequest="240" HeightRequest="320">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="16" />
+            </Border.StrokeShape>
+            <Image Source="faraday_portrait.png" Aspect="AspectFit" />
+        </Border>
+
+        <Label Grid.Row="2" Text="Faraday" FontSize="40" FontFamily="OpenSansSemibold"
+               TextColor="White" HorizontalOptions="Center" />
+
+        <VerticalStackLayout Grid.Row="3" Spacing="4">
+            <Label Text="Your memory, as a graph" FontSize="17" TextColor="#8DB8F0" HorizontalOptions="Center" />
+            <Label Text="Michael Faraday (1791–1867) wrote down Humphry Davy's lectures to remember them."
+                   FontSize="12" TextColor="#9AA7BA" HorizontalTextAlignment="Center" Margin="0,10,0,0" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

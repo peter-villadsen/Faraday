@@ -102,25 +102,36 @@ public sealed class NamsKnowledgeExtractor(
             candidates = (await client.SearchEntitiesAsync(memory.Text, 20, ct)).Entities ?? [];
         }
 
-        var mentioned = new List<NamsEntity>();
+        // An entity named in the text is mentioned by it; only the others (resolved or reworded by
+        // NAMS, or touched by another message) need their history checked. A few at a time.
+        var mentioned = new System.Collections.Concurrent.ConcurrentBag<NamsEntity>();
+        var unclear = new List<NamsEntity>();
         foreach (var entity in candidates)
         {
-            if (await MentionsAsync(entity.Id, messageId, ct)) mentioned.Add(entity);
+            if (NamedIn(entity.Name, memory.Text)) mentioned.Add(entity);
+            else unclear.Add(entity);
         }
+        await Parallel.ForEachAsync(unclear, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+            async (entity, token) =>
+            {
+                if (await MentionsAsync(entity.Id, messageId, token)) mentioned.Add(entity);
+            });
 
         var entities = new Dictionary<string, ExtractedEntity>();
         var relationships = new List<ExtractedRelationship>();
-        foreach (var entity in mentioned)
+        foreach (var entity in mentioned.OrderBy(e => e.Id, StringComparer.Ordinal))
         {
             entities[entity.Id] = new ExtractedEntity(entity.Id, entity.Name, EntityTypes.Normalize(entity.Type), entity.Description);
         }
 
         var minConfidence = Math.Clamp(settings.MinRelationshipConfidence, 0.0, 1.0);
+        var details = new System.Collections.Concurrent.ConcurrentDictionary<string, NamsEntityDetails>();
+        await Parallel.ForEachAsync(mentioned, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+            async (entity, token) => details[entity.Id] = await client.GetEntityAsync(entity.Id, token));
         var dropped = 0;
-        foreach (var entity in mentioned)
+        foreach (var entity in mentioned.OrderBy(e => e.Id, StringComparer.Ordinal))   // stable, whatever order the calls finished in
         {
-            var details = await client.GetEntityAsync(entity.Id, ct);
-            dropped += AddRelationships(entity.Id, details, minConfidence, entities, relationships);
+            dropped += AddRelationships(entity.Id, details[entity.Id], minConfidence, entities, relationships);
         }
 
         var distinct = Distinct(relationships);
@@ -165,6 +176,12 @@ public sealed class NamsKnowledgeExtractor(
             .GroupBy(r => (r.SourceKey, r.Type, r.TargetKey))
             .Select(g => g.MaxBy(r => r.Confidence)!)
             .ToList();
+
+    /// <summary>Whether the name occurs in the text as whole words, ignoring case.</summary>
+    internal static bool NamedIn(string name, string text) =>
+        name.Trim().Length >= 2
+        && System.Text.RegularExpressions.Regex.IsMatch(text, $@"(?<!\w){System.Text.RegularExpressions.Regex.Escape(name.Trim())}(?!\w)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private async Task<bool> MentionsAsync(string entityId, string messageId, CancellationToken ct)
     {

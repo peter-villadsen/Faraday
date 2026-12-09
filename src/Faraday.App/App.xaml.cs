@@ -63,7 +63,14 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var window = new Window(_shell) { Title = "Faraday" };
+        // Faraday's portrait first, then the app.
+        var intro = new Pages.IntroPage();
+        var window = new Window(intro) { Title = "Faraday" };
+        intro.Loaded += async (_, _) =>
+        {
+            await intro.WaitAsync();
+            window.Page = _shell;
+        };
         // Flush the graph to disk whenever the app goes to the background.
         window.Stopped += (_, _) => Checkpoint();
         window.Destroying += (_, _) => Checkpoint();

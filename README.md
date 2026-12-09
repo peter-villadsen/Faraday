@@ -8,55 +8,128 @@ long-term memory. Ask "What did Jim recommend?" and Faraday answers from the gra
 
 A .NET 10 MAUI app for Android (primary) and Windows.
 
-## How it works
+## Architecture
 
 ```
- speak / type ──► Memory (Pending) ──► NAMS: add message ──► NAMS extracts, resolves, deduplicates
-                  in the local graph       (conversation)         │  (async; poll extraction-status)
-                        ▲                                          ▼
-                        └──── mirror entities + relationships ◄── read back the entities the message
-                              into relate (MERGE, idempotent)      mentions, with their relationships
+ Faraday.App  (MAUI, MVVM)
+   Remember                 Ask                       Graph                      Settings
+   CaptureViewModel         AskViewModel              GraphViewModel, GraphCanvas  SettingsService
+   SpeechInput                   │                         │
+        │                        │                         │
+        ▼                        ▼                         ▼
+ Faraday.Infrastructure
+   MemoryProcessor (outbox) ──► NamsKnowledgeExtractor ───────────────────► NAMS  (REST)
+        │                       OpenAIKnowledgeExtractor (no NAMS key) ───► OpenAI
+        │                       GraphAnswerService (facts + NAMS recall) ─► OpenAI, NAMS
+        │                       NamsGraphSync (everything NAMS knows) ────► NAMS
+        ▼                                 │
+   RelateKnowledgeStore ◄─────────────────┘
+        │
+        ▼
+   relate graph on the device  (Relate.Net → librelate_ffi)
 ```
 
-* **Local-first.** A memory is written to the device graph before anything else happens, so capturing works
-  offline. The graph is the outbox: a background processor works through Pending memories, leaves them Pending
-  when the network or NAMS is unavailable (retrying with back-off, and again when connectivity returns), and
-  marks them Failed, with the reason and a Retry button, when the problem won't fix itself.
-* **NAMS does the extraction.** Each memory becomes a `user` message in one NAMS conversation. Faraday waits
-  for NAMS's extraction to finish, then reads back the entities whose history mentions that message, plus
-  their relationships, and merges them into relate by NAMS id. Questions also use NAMS's semantic search over
-  past messages.
-* **OpenAI stand-in.** Until a NAMS key is entered, extraction is a single structured-output call to OpenAI,
-  merging entities on type and name. Entering a NAMS key switches over at once.
-* **Answers** come from OpenAI (through `Microsoft.Extensions.AI`), using only the facts around the entities
-  the question names (plus NAMS recall), and listing the facts used. The Ask tab draws them as a graph.
+### The moving pieces
+
+| Piece | What it does |
+|---|---|
+| **Remember tab** (`CaptureViewModel`, `SpeechInput`) | Takes a typed or dictated sentence and writes it to the local graph as a `Memory` with status *Pending*. That is all it waits for, so capture is instant and works offline. |
+| **`MemoryProcessor`** | The outbox. A background loop takes Pending memories one at a time, extracts them, and writes the result. A network or NAMS outage leaves the memory Pending (retried with back-off from 5 s to 2 min, and at once when connectivity, a key or the app's foreground state changes); a problem that won't fix itself (bad key, out of credit) marks it *Failed* with the reason and a Retry button. Interrupted work is picked up again at start-up. |
+| **`NamsKnowledgeExtractor`** | Sends the memory as a `user` message to Faraday's NAMS conversation, polls `extraction-status` until NAMS has extracted, resolved and deduplicated it, then reads back the entities the message touched: those updated since just before it, kept if their name occurs in the text or, for the rest, if their NAMS history mentions the message. Their relationships come from the entity details; ones NAMS rates below the confidence cut-off (Settings, default 0.7) are left out. |
+| **`OpenAIKnowledgeExtractor`** | A stand-in until a NAMS key is entered: one structured-output call that returns entities and relationships. |
+| **`RelateKnowledgeStore`** | The local graph in [relate](https://github.com/relatedb/relate) through Relate.Net. Writes go through one writer connection and are idempotent (`MERGE` on NAMS ids), so retrying a memory never duplicates anything; reads use a second connection. Labels and relationship types can't be Cypher parameters, so they are normalised (POLE+O labels, `UPPER_SNAKE_CASE` types) before they are written into a query. |
+| **`NamsGraphSync`** | Pulls every entity NAMS holds for the user, with its relationships, into the local graph at start-up and when the Graph tab opens (at most once a minute). A phone therefore shows what was remembered on a PC, and the other way round. |
+| **`GraphAnswerService`** (Ask tab) | Picks the facts within two hops of the entities the question names (or the newest facts), adds NAMS's semantic search over past messages, and asks OpenAI (`Microsoft.Extensions.AI`, low reasoning effort) for a short answer plus the numbers of the facts it used. The Ask tab lists those facts and draws them as a graph. |
+| **Graph tab** (`GraphViewModel`, `GraphCanvas`) | The whole graph or the neighbourhood of one entity, with Pocket Graph's canvas and force-directed or radial layouts. The search box finds entities by name, including names inside a question; Enter or *Ask Faraday* sends anything that isn't a name to the Ask tab. |
+| **`SettingsService`** | Keys in SecureStorage, everything else in Preferences, with fallbacks to environment variables and (in Debug builds) keys baked in at build time. Settings take effect without a restart. |
+
+### Where things live
+
+* **On the device:** every memory, and a mirror of the graph, in relate (`…/faraday-graph`). The app is fully
+  usable offline for capture and browsing.
+* **In NAMS:** the messages, and the entity graph NAMS builds from them (with entity resolution across
+  memories and devices). This is the long-term memory; the device graph can be rebuilt from it.
+* **In OpenAI:** nothing is stored; it is called to answer questions (and to extract, without a NAMS key).
 
 ### The local graph
 
 ```cypher
 (:Memory {id, text, created, status, error, engine, externalId})
-  -[:MENTIONS]->(:Entity:Person|Organization|Location|Event|Object {id, key, name, type, description})
-(:Entity)-[:RECOMMENDED|WORKS_AT|… {id, created, memoryId, predicate, confidence, when}]->(:Entity)
+  -[:MENTIONS]->(:Entity:Person|Organization|Location|Event|Object {id, key, name, type, description, imported})
+(:Entity)-[:WORKS_FOR|PARTICIPATED_IN|RELATED_TO|… {id, created, memoryId, predicate, confidence, when}]->(:Entity)
 ```
 
-Entity types follow NAMS's POLE+O classification. Relationship types are normalised to `UPPER_SNAKE_CASE`
-before they go into Cypher.
+`key` is the NAMS entity id (or `type:name` from the OpenAI stand-in). A generic `RELATED_TO` from NAMS keeps
+NAMS's `predicate` ("located_at"), which the app shows instead of the type. Entities imported by
+`NamsGraphSync` are marked `imported` and survive deleting the memories that mention them.
+
+## Throughput
+
+Measured with `LiveThroughputTests` on 8 December 2026: 16 paragraphs (300–1,200 characters) of the Wikipedia
+article *Denmark*, run through the hosted NAMS service (free workspace database) into an in-memory relate
+graph, from a PC on a home connection. The first 8 run one at a time, as the app does; the other 8 run four at a time.
+
+| | Memories | Failed | Wall time | Memories / min | Latency p50 / p95 | Entities / memory | Facts / memory | relate write |
+|---|---|---|---|---|---|---|---|---|
+| One at a time | 8 | 0 | 111 s | **4.3** | 14.1 / 16.5 s | 20.8 | 18.0 | 9 ms |
+| Four at a time | 8 | 0 | 86 s | **5.6** | 36.7 / 44.5 s | 16.8 | 10.8 | 6 ms |
+
+Where the time goes (all 16 memories):
+
+| NAMS call | Calls | Total | Average |
+|---|---|---|---|
+| `GET entities/{id}/history`: did this message mention the entity? | 493 | 67.9 s | 138 ms |
+| `GET entities/{id}`: relationships | 252 | 33.6 s | 133 ms |
+| `GET conversations/{id}/extraction-status`: waiting for extraction | 231 | 33.2 s | 144 ms |
+| `GET entities`: recently updated entities | 16 | 3.5 s | 222 ms |
+| `POST conversations/{id}/messages` | 16 | 2.6 s | 162 ms |
+
+What the numbers say:
+
+* **relate is not the bottleneck.** Writing a memory's entities and facts takes under 10 ms; everything else is
+  NAMS and the network.
+* **NAMS extraction takes about 6–10 s per memory,** and NAMS appears to work through a workspace's messages
+  largely in turn: four at a time is only 1.3× faster overall, and each memory then waits about 2.5× longer.
+  The app processes one memory at a time.
+* **Reading back is the cost Faraday controls.** Checking each candidate entity's history was the biggest
+  item. Accepting entities whose name occurs in the memory's text without a history lookup, and making the
+  remaining lookups four at a time, took the one-at-a-time case from 3.0 to 4.3 memories a minute (p50 latency
+  20.1 s → 14.1 s) and cut history lookups from 711 to 493. Most of the remaining lookups are entities that
+  earlier memories touched within the one-minute look-back window, which is there to allow for clock
+  differences with NAMS.
+
+Asked afterwards, with answers in 5–9 s:
+
+> **What is the currency in Denmark, and tell me about any wars Denmark has been in?**
+> Denmark's currency is the krone. Denmark remained neutral in World War I, was invaded by Germany in April 1940
+> in World War II (a resistance movement arose in 1943 and Denmark was liberated in May 1945), and in the 19th and
+> 17th centuries fought wars including the First Schleswig War (1848) and the Second Schleswig War (after which
+> it lost Schleswig-Holstein).
+>
+> **Which painters belonged to the Skagen artists' colony?**
+> Holger Drachmann, Karl Madsen, P.S. Krøyer, Carl Locher and Laurits Tuxen.
+>
+> **What is the capital of Denmark?**
+> Copenhagen is the capital and largest city of the Kingdom of Denmark, located on the island of Zealand.
+
+The answers combine graph facts with NAMS's search over the original paragraphs. The cited facts are listed
+with each answer; for the capital, that fact came only from the search, so the fact cited was not relevant.
 
 ## Projects
 
 | Project | Contents |
 |---|---|
 | `src/Faraday.Core` | Domain model (memories, entities, facts, graph snapshots), interfaces, settings |
-| `src/Faraday.Infrastructure` | `RelateKnowledgeStore` (relate via Relate.Net), `NamsClient` + `NamsKnowledgeExtractor`, the OpenAI extractor and `GraphAnswerService`, `MemoryProcessor` (the outbox), DI registration |
-| `src/Faraday.App` | MAUI app: MVVM (CommunityToolkit.Mvvm), pages Remember / Graph / Ask / Settings, speech input (CommunityToolkit.Maui), the graph canvas from Pocket Graph |
-| `tests/Faraday.Tests` | xUnit tests: the store against a real in-memory relate database, the NAMS extractor against a fake NAMS, the processor |
+| `src/Faraday.Infrastructure` | `RelateKnowledgeStore`, `NamsClient`, `NamsKnowledgeExtractor`, `NamsGraphSync`, the OpenAI extractor and `GraphAnswerService`, `MemoryProcessor`, DI registration |
+| `src/Faraday.App` | MAUI app: pages Remember / Ask / Graph / Settings and the start-up intro, speech input (CommunityToolkit.Maui), the graph canvas from Pocket Graph |
+| `tests/Faraday.Tests` | xUnit: the store against a real in-memory relate database, the NAMS extractor and sync against a fake NAMS, the processor; opt-in live tests against NAMS and OpenAI |
 
 ## Build and run
 
 Requirements: .NET 10 SDK with the `maui-android` / `maui-windows` workloads.
 
 ```powershell
-dotnet test tests/Faraday.Tests                                         # 30 tests
+dotnet test tests/Faraday.Tests                                         # 42 tests; live ones skipped
 dotnet build src/Faraday.App -f net10.0-windows10.0.19041.0 -t:Run      # Windows (opens phone-sized; --desktop for a normal window)
 dotnet build src/Faraday.App -f net10.0-android -t:Run                  # Android device or emulator
 ```
@@ -78,18 +151,25 @@ anyone**. Release builds contain no keys.
 
 Get a NAMS workspace key from the dashboard at <https://memory.neo4jlabs.com>.
 
-Live tests against OpenAI are opt-in: set `FARADAY_LIVE_TESTS=1` as well as `OpenAIBearerToken`.
-
 ## Live tests
 
 `FARADAY_LIVE_TESTS=1 dotnet test --filter Category=Live` runs the tests that call real services:
-`LiveNamsTests` (needs `NEO4J_NAMS_KEY`; writes a message into that NAMS workspace) and `LiveOpenAITests`
-(needs `OpenAIBearerToken`). The NAMS round trip, from message to extraction to mirrored local facts, has been checked against the real service.
+
+| Test | Needs | What it does |
+|---|---|---|
+| `LiveNamsTests` | `NEO4J_NAMS_KEY` | One memory through the real NAMS into relate |
+| `LiveOpenAITests` | `OpenAIBearerToken` | OpenAI extraction, then a question about it |
+| `LiveThroughputTests` | both (OpenAI optional) | The throughput run above; writes under its own NAMS user, `faraday-throughput-…` |
 
 ## Not verified yet
 
-* **OpenAI end to end.** The live test is written, but the account in use was out of credit when it ran.
 * **Speech recognition on a device.**
+
+## Credits
+
+The start-up portrait of Michael Faraday is an engraving after a photograph by Dixon & Son, from the Project
+Gutenberg eBook *Great Britain and Her Queen* (eText 13103), public domain, via
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Michael_Faraday_-_Project_Gutenberg_eText_13103.jpg).
 
 ## License
 

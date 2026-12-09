@@ -26,7 +26,8 @@
 
 	<ItemGroup>
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F1B2D" />
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F1B2D" BaseSize="128,128" />
+		<!-- Michael Faraday, engraving after a photograph by Dixon &amp; Son (public domain, Wikimedia Commons). -->
+		<MauiSplashScreen Include="Resources/Splash/faraday_splash.png" Color="#0F1B2D" BaseSize="240,240" />
 		<MauiImage Include="Resources\Images\*" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />

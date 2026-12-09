@@ -47,3 +47,16 @@ public class FactSentenceTests
         Assert.Equal("Jim works for Dunder Mifflin", fact.Sentence);
     }
 }
+
+public class NamedInTests
+{
+    [Theory]
+    [InlineData("Jim", "Yesterday Jim recommended Neo4j Aura.", true)]
+    [InlineData("neo4j aura", "Yesterday Jim recommended Neo4j Aura.", true)]
+    [InlineData("P.S. Krøyer", "Painters such as P.S. Krøyer worked there.", true)]
+    [InlineData("Jim", "Jimmy came along.", false)]
+    [InlineData("Ann", "An announcement.", false)]
+    [InlineData("J", "J was there.", false)]
+    public void Whole_words_ignoring_case(string name, string text, bool expected) =>
+        Assert.Equal(expected, Faraday.Infrastructure.Nams.NamsKnowledgeExtractor.NamedIn(name, text));
+}
