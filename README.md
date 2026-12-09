@@ -175,3 +175,11 @@ Gutenberg eBook *Great Britain and Her Queen* (eText 13103), public domain, via
 
 MIT, see [LICENSE](LICENSE). The bundled relate native libraries under `src/Faraday.App/native/android` are
 Apache 2.0, see [LICENSE-relate](src/Faraday.App/native/android/LICENSE-relate).
+
+---
+
+> *"It is the great beauty of our science that advancement in it, whether in a degree great or small, instead of
+> exhausting the subject of research, opens the doors to further and more abundant knowledge, overflowing with
+> beauty and utility."*
+>
+> Michael Faraday
