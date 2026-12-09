@@ -39,6 +39,12 @@ A .NET 10 MAUI app for Android (primary) and Windows.
 **With no keys at all** the app still runs: memories are saved (as *Pending*) and the Graph tab's Cypher works,
 but nothing is extracted or answered.
 
+**If Remember says the Neo4j Agent Memory database is unavailable:** the free database is removed after a few
+days without use (a snapshot is kept). Sign in at <https://memory.neo4jlabs.com> and set the database up again,
+restoring the snapshot if offered, then tap **Retry** on the memory. Or clear the Neo4j Agent Memory key under
+Settings, and OpenAI extracts instead. Nothing on the device is lost either way: the memories and the local graph
+stay in relate.
+
 ## Architecture
 
 ```

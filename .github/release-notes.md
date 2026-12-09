@@ -9,3 +9,8 @@ that lives on your device in relate, an embedded Cypher database.
 **Keys.** The downloads contain no keys. Under **Settings**, enter a Neo4j Agent Memory key (free, from
 <https://memory.neo4jlabs.com>) and an OpenAI key. Then on **Remember**, tap **Example** and **Remember**, look at
 **Graph**, and ask on **Ask**: "What did Jim recommend?" 🎤 Speak is optional: you can always type instead.
+
+**If Remember says the Neo4j Agent Memory database is unavailable:** the free database is removed after a few days
+without use (a snapshot is kept). Sign in at <https://memory.neo4jlabs.com> and set the database up again, restoring
+the snapshot if offered, then tap **Retry** on the memory. Or clear the Neo4j Agent Memory key under Settings, and
+OpenAI extracts instead. Nothing on the device is lost either way.
