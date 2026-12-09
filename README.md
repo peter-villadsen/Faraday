@@ -180,7 +180,7 @@ dotnet build src/Faraday.App -f net10.0-android -t:Run                  # Androi
 not speak, type into the box (or edit what was dictated) and press **Remember** or **Ask**. Nothing else depends
 on the microphone.
 
-- **Android** uses the phone's own speech recognizer: the words appear while you speak, and a pause ends it.
+- **Android** uses the phone's own speech recognizer: the words appear while you speak, and a pause ends it. Tested on a Galaxy S21 Ultra (Android 15).
 - **Windows** records the default microphone until a 2-second pause (or **Stop**), then OpenAI's
   `gpt-4o-mini-transcribe` writes it down, so it needs the OpenAI key and shows *Transcribing…* for a second or
   two. Windows' built-in speech recognizer only serves packaged apps, and Faraday runs as a plain `.exe`.
@@ -230,7 +230,6 @@ the **Endpoint** (default `https://memory.neo4jlabs.com/v1`). The OpenAI **Model
   all devices could go into one.
 * **Graph readability on a phone.** In the full graph the node names are small; start zoomed to the busiest
   part, or show the neighbourhood of the newest entity.
-* **Speech recognition on a device** has not been tried yet.
 * **Test data clean-up.** The live tests leave their messages in the NAMS workspace (under their own user ids);
   delete them after a run.
 
