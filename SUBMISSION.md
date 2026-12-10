@@ -168,7 +168,8 @@ has a tooltip. The [README](README.md#try-it-in-five-minutes) has the same steps
   Microsoft.Extensions.AI for answering questions, and for extraction when no NAMS key is set. On Windows, OpenAI's
   gpt-4o-mini-transcribe turns dictation into text.
 - **AI used to build it:** Claude Code (Anthropic's Claude Opus models) wrote most of the code, documentation and
-  artwork, to the author's design, decisions and review.
+  artwork, to the author's design, decisions and review. The demo video's narration is the author's own voice,
+  cloned with ElevenLabs.
 
 ## Built with
 

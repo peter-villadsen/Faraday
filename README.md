@@ -10,6 +10,8 @@ long-term memory. Ask "What did Jim recommend?" and Faraday answers from the gra
 
 A .NET 10 MAUI app for Android (primary) and Windows.
 
+**[Watch the 1:34 demo](https://youtu.be/lkF4W289Rhg).**
+
 ## Try it in five minutes
 
 1. **Download** from the [latest release](https://github.com/peter-villadsen/Faraday/releases/latest):
