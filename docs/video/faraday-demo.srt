@@ -1,0 +1,92 @@
+1
+00:00:00,350 --> 00:00:09,615
+In 1812, a bookbinder's apprentice called Michael Faraday wrote down every lecture he heard, so he wouldn't forget.
+
+2
+00:00:09,615 --> 00:00:12,111
+We all hear more than we can remember.
+
+3
+00:00:12,111 --> 00:00:16,950
+Faraday is a memory that keeps the connections: as a graph.
+
+4
+00:00:17,683 --> 00:00:19,204
+Say or type what happened.
+
+5
+00:00:19,204 --> 00:00:25,229
+Faraday saves it on the phone at once, even offline, and sends it to Neo4j Agent Memory.
+
+6
+00:00:25,229 --> 00:00:30,164
+Seconds later, the people, places and organizations come back, with the facts that connect them.
+
+7
+00:00:30,164 --> 00:00:34,702
+And Agent Memory knows that today's Ann is last week's Ann.
+
+8
+00:00:35,450 --> 00:00:41,000
+That knowledge graph is mirrored onto the phone, into relate, an embedded Cypher database.
+
+9
+00:00:41,000 --> 00:00:44,250
+So your memory is yours, it's fast, and it works offline.
+
+10
+00:00:44,250 --> 00:00:47,778
+And every device you use shares the same memory.
+
+11
+00:00:48,550 --> 00:00:50,059
+Ask in plain words.
+
+12
+00:00:50,059 --> 00:00:54,622
+Faraday answers from your graph, and shows the facts it used, drawn as a graph.
+
+13
+00:00:54,622 --> 00:00:57,023
+So you can check every answer.
+
+14
+00:00:57,750 --> 00:01:01,256
+The Graph tab shows the Cypher behind every view.
+
+15
+00:01:01,256 --> 00:01:05,169
+Search in plain words, and OpenAI writes the query.
+
+16
+00:01:05,169 --> 00:01:08,791
+Relate runs it on the phone, in under two milliseconds.
+
+17
+00:01:08,791 --> 00:01:11,750
+Read it, change it, run it again.
+
+18
+00:01:12,483 --> 00:01:15,293
+We measured it on the Wikipedia article on Denmark.
+
+19
+00:01:15,293 --> 00:01:19,890
+Every paragraph was extracted, with about twenty entities and eighteen facts each.
+
+20
+00:01:19,890 --> 00:01:23,278
+Relate writes each one in under ten milliseconds.
+
+21
+00:01:24,017 --> 00:01:26,258
+Faraday runs on Android and Windows.
+
+22
+00:01:26,258 --> 00:01:30,577
+Download it from the GitHub release, add your keys, and tell it what happened.
+
+23
+00:01:30,577 --> 00:01:33,884
+As Faraday put it: work, finish, publish.
+
